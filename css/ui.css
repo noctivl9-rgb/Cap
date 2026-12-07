@@ -50,24 +50,61 @@ button.ui-lien, .ui-lien { display: inline-flex; align-items: center; justify-co
 .sc3-range::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
 .sc3-range::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; }
 
-/* ---- Système unique : tous les anciens boutons (.btn, questionnaire, test, séance…) prennent le même dessin que .ui-btn.
-   Plein blanc = action principale ; gris = secondaire ; texte = discret. Pas de dégradé, pas de reflet, pas de halo. */
-:root .btn.btn, :root .fx .fx-btn.fx-btn, :root .nv-go.nv-go { border: 0 !important; border-radius: 999px !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
-  font-family: "Inter Cap", Inter, -apple-system, system-ui, sans-serif !important; font-weight: 600 !important; letter-spacing: -.01em !important; text-shadow: none !important; }
-.btn.btn::before, .btn.btn::after, .fx .fx-btn.fx-btn::before, .fx .fx-btn.fx-btn::after { display: none !important; }
+/* ---- Système unique, d'après le modèle « Pro » : TOUS les boutons sont en verre sombre cerclé de métal.
+   Principal = avec l'éclat lumineux sur le bord (il glisse avec --mx, voir metal.js) ; secondaire = même verre, sans éclat.
+   Les boutons ronds (retour, fermer, scanner) suivent le même dessin. Seules les pastilles choisies restent blanches. */
+:root .ui-btn, :root .btn.btn, :root .fx .fx-btn.fx-btn, :root .nv-go.nv-go,
+:root .ui-rond, :root .round:not(.plein), :root .nv-rond, :root .pg2-rond, :root .vz-rond, :root .ef-rond, :root .pz-rond, :root .st2-rond, :root .fx-rond.fx-rond, :root .tabbar.nav5 .nav-plus.nav-scan {
+  position: relative; overflow: visible !important; isolation: isolate; border: 0 !important; color: #fff !important;
+  background: radial-gradient(120% 120% at 50% -10%, rgba(255,255,255,.13), rgba(255,255,255,0) 58%), linear-gradient(180deg, #2a2b2f 0%, #18181b 55%, #101012 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 10px 28px rgba(0,0,0,.55) !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; text-shadow: none !important; }
+:root .ui-btn, :root .btn.btn, :root .fx .fx-btn.fx-btn, :root .nv-go.nv-go {
+  border-radius: 999px !important; font-family: var(--f-titre, -apple-system, system-ui, sans-serif) !important; font-weight: 600 !important; letter-spacing: -.01em !important; }
+:root .ui-btn svg.i, :root .btn.btn svg.i, :root .fx .fx-btn.fx-btn svg.i { color: #fff !important; }
+/* liseré métal : clair en haut à droite et en bas à gauche, presque invisible ailleurs */
+:root .ui-btn::before, :root .btn.btn::before, :root .fx .fx-btn.fx-btn::before, :root .nv-go.nv-go::before,
+:root .ui-rond::before, :root .round:not(.plein)::before, :root .nv-rond::before, :root .pg2-rond::before, :root .vz-rond::before, :root .ef-rond::before, :root .pz-rond::before, :root .st2-rond::before, :root .fx-rond.fx-rond::before, :root .tabbar.nav5 .nav-plus.nav-scan::before {
+  content: "" !important; display: block !important; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: -1; transform: none !important; opacity: 1 !important;
+  background: linear-gradient(155deg, rgba(255,255,255,.75) 0%, rgba(255,255,255,.18) 22%, rgba(255,255,255,.06) 50%, rgba(255,255,255,.14) 78%, rgba(255,226,196,.55) 100%) !important;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+/* éclat : petite étoile de lumière posée sur le bord haut, qui glisse doucement */
+:root .ui-btn:not(.gris)::after, :root .btn.btn:not(.secondary):not(.tinted):not(.text):not(.danger)::after, :root .fx .fx-btn.fx-btn:not(:disabled)::after, :root .nv-go.nv-go::after,
+:root .ui-rond::after, :root .round:not(.plein)::after, :root .nv-rond::after, :root .pg2-rond::after, :root .vz-rond::after, :root .ef-rond::after, :root .pz-rond::after, :root .st2-rond::after, :root .fx-rond.fx-rond::after, :root .tabbar.nav5 .nav-plus.nav-scan::after {
+  content: "" !important; display: block !important; position: absolute; top: -16px; left: calc(12% + var(--mx, .5) * 66%); width: 34px; height: 32px; margin-left: -17px; pointer-events: none; z-index: 2;
+  right: auto !important; bottom: auto !important; transform: none !important; opacity: .95 !important; border-radius: 0 !important; box-shadow: none !important;
+  background: radial-gradient(circle at 50% 50%, #fff 0 1.2px, rgba(255,246,232,.75) 2.4px, rgba(255,214,170,.28) 7px, rgba(255,200,150,0) 15px),
+              linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.85) 50%, rgba(255,255,255,0) 100%) 50% 50% / 100% 1px no-repeat,
+              linear-gradient(0deg, rgba(255,255,255,0) 15%, rgba(255,255,255,.6) 50%, rgba(255,255,255,0) 85%) 50% 50% / 1px 60% no-repeat !important; }
+:root .ui-rond::after, :root .round:not(.plein)::after, :root .nv-rond::after, :root .pg2-rond::after, :root .vz-rond::after, :root .ef-rond::after, :root .pz-rond::after, :root .st2-rond::after, :root .fx-rond.fx-rond::after, :root .tabbar.nav5 .nav-plus.nav-scan::after {
+  top: -9px; left: auto; right: -6px !important; margin-left: 0; width: 30px; height: 28px; }
+/* secondaire : même verre, sans éclat, texte un peu plus doux */
+:root .ui-btn.gris, :root .btn.btn.secondary, :root .btn.btn.tinted, :root .btn.btn.danger { color: rgba(255,255,255,.88) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 6px 18px rgba(0,0,0,.45) !important; }
+:root .btn.btn.danger, :root .btn.btn.danger-t { color: #ff453a !important; }
+:root .ui-btn.gris::after, :root .btn.btn.secondary::after, :root .btn.btn.tinted::after, :root .btn.btn.danger::after { display: none !important; }
+/* texte seul : pas de verre */
+:root .btn.btn.text { background: none !important; box-shadow: none !important; color: rgba(235,235,245,.7) !important; }
+:root .btn.btn.text::before, :root .btn.btn.text::after { display: none !important; }
 .btn.btn:not(.text):not(.small) { min-height: 52px; font-size: 17px; }
-.btn.btn:not(.secondary):not(.tinted):not(.text):not(.danger), .fx .fx-btn.fx-btn:not(:disabled), .nv-go.nv-go.blanc { background: #fff !important; color: #000 !important; }
-.btn.btn:not(.secondary):not(.tinted):not(.text):not(.danger) svg.i, .fx .fx-btn.fx-btn:not(:disabled) svg.i { color: #000 !important; }
-.btn.btn.secondary, .btn.btn.tinted, .nv-go.nv-go:not(.blanc) { background: #1c1c1e !important; color: #fff !important; }
-.btn.btn.secondary svg.i, .btn.btn.tinted svg.i { color: #fff !important; }
-.btn.btn.text { background: none !important; color: rgba(235,235,245,.7) !important; }
-.btn.btn.danger { background: #1c1c1e !important; color: #ff453a !important; }
-.btn.btn.danger-t { color: #ff453a !important; }
 .btn.btn.small { min-height: 40px; font-size: 15px !important; padding: 0 16px; }
-.btn.btn:disabled, .fx .fx-btn.fx-btn:disabled { background: #2a2b2f !important; color: rgba(235,235,245,.35) !important; opacity: 1; }
-.btn.btn:active:not(:disabled), .fx .fx-btn.fx-btn:active:not(:disabled), .nv-go.nv-go:active { transform: scale(.975); }
-/* boutons ronds (retour, fermer, ajouter) : un seul gris, sans relief */
-:root .round:not(.plein), .nv-rond, .pg2-rond, .vz-rond, .ef-rond, .pz-rond, .st2-rond, .fx-rond.fx-rond { background: #1c1c1e !important; color: #fff !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-.round:not(.plein)::before, .round:not(.plein)::after { display: none !important; }
-/* bouton scan du centre de la barre : même gris plat */
-:root .tabbar.nav5 .nav-plus.nav-scan { background: #2c2c2e !important; box-shadow: none !important; }
+:root .btn.btn:disabled, :root .fx .fx-btn.fx-btn:disabled, :root .ui-btn:disabled { background: #1a1a1d !important; color: rgba(235,235,245,.32) !important; box-shadow: none !important; opacity: 1; }
+:root .btn.btn:disabled::after, :root .ui-btn:disabled::after { display: none !important; }
+:root .btn.btn:disabled::before, :root .fx .fx-btn.fx-btn:disabled::before, :root .ui-btn:disabled::before { opacity: .35 !important; }
+.ui-btn:active:not(:disabled), .btn.btn:active:not(:disabled), .fx .fx-btn.fx-btn:active:not(:disabled), .nv-go.nv-go:active { transform: scale(.975); filter: brightness(1.15); }
+.tabbar.nav5 .nav-plus.nav-scan svg.i { color: #fff !important; }
+
+/* ---- Titres en chrome (comme « Pro ») : blanc en haut, bande grise marquée au milieu, bas clair, reflet qui passe */
+.lt h1, .nb-tete h1, main h1, .fx .fx-titre, .fx .fx-titre .fx-m, .nb-gros, .fx .hero b, .sc3-t, .nv-q, .nv-glob, .vz-t, .sg-titre, .td-titre {
+  color: #d8d9de;
+  background-image:
+    linear-gradient(105deg, rgba(255,255,255,0) 40%, rgba(255,255,255,.9) 50%, rgba(255,255,255,0) 60%),
+    linear-gradient(180deg, #ffffff 0%, #f2f2f5 20%, #b4b6bd 40%, #55575e 52%, #7d7f86 60%, #dcdde2 76%, #ffffff 88%, #a9abb2 100%) !important;
+  background-size: 320% 100%, 100% 100% !important; background-position: calc(var(--mx, .5) * 100%) 0, 0 0 !important; background-repeat: no-repeat !important;
+  -webkit-background-clip: text !important; background-clip: text !important; -webkit-text-fill-color: transparent !important; }
+.fx .fx-pre, .fx .fx-pre .fx-m { -webkit-text-fill-color: currentColor !important; background: none !important; }
+/* ---- Onglets en pastilles, comme « Argent / Or / Chromé » : la choisie en blanc, les autres en gris foncé */
+:root .segs { display: flex; gap: 8px; border: 0 !important; box-shadow: none !important; background: none !important; padding: 0 !important; }
+:root .segs button { flex: none; height: 36px; min-height: 36px !important; padding: 0 16px !important; border: 0 !important; border-radius: 999px !important; background: #1c1c1e !important; color: rgba(235,235,245,.72) !important;
+  font: 600 15px/1 var(--f-titre, -apple-system, system-ui, sans-serif) !important; box-shadow: none !important; }
+:root .segs button.on { background: #fff !important; color: #000 !important; }
+:root .segs button::before, :root .segs button::after { display: none !important; }

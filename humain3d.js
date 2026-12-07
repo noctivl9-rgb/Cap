@@ -79,7 +79,7 @@ void main() {
 }`;
   // ombre douce au sol : un disque transparent
   const VS_O = `attribute vec2 aP; uniform mat4 uPV; uniform vec3 uC; uniform vec2 uR; varying vec2 vU; void main() { vU = aP; gl_Position = uPV * vec4(uC.x + aP.x * uR.x, uC.y + aP.y * uR.y, 0.0, 1.0); }`;
-  const FS_O = `precision mediump float; varying vec2 vU; uniform float uA; void main() { float d = length(vU); gl_FragColor = vec4(0.0, 0.0, 0.0, uA * smoothstep(1.0, 0.0, d) * 0.9); }`;
+  const FS_O = `precision mediump float; varying vec2 vU; uniform float uA; void main() { float d = length(vU); float f = smoothstep(1.0, 0.0, d); float a = uA * f * 0.9; gl_FragColor = vec4(vec3(0.3, 0.34, 0.48) * a * (1.0 - 0.55 * f * f), a); }`; // sol : halo gris bleuté discret, plus sombre au contact
 
   function prog(gl, vs, fs) {
     const p = gl.createProgram();
