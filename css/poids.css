@@ -1,0 +1,103 @@
+/* Cap — écran Poids sombre et animé, d'après les jetons de « Motion Studies » (designbookmark.com/motion).
+   Ressorts « raideur amortissement » lus par motion.js : même réglages que les composants d'origine. */
+:root {
+  --ressort-suivi: 900 50; --ressort-pose: 280 22; --ressort-doux: 260 24; --ressort-pop: 520 16; --ressort-fondu: 420 32;
+  --ressort-mot: 420 26; --ressort-largeur: 320 30; --ressort-roule: 260 24; --ressort-choc: 600 14; --ressort-bouge: 500 16;
+  --ressort-courbe: 200 17; --ressort-valeur: 160 22; --ressort-pilule: 380 30; --ressort-segment: 300 20; --ressort-legende: 300 26;
+}
+.pz {
+  --st: #000; --card: #171717; --surf: #262626; --f1: rgba(255,255,255,.05); --f2: rgba(255,255,255,.09); --f3: rgba(255,255,255,.14);
+  --tx: #fff; --tx2: rgba(255,255,255,.78); --mu: #9a9a9a; --vert: #34d17a; --vert-t: #3ce085; --orange: #ff9f0a; --bleu: #3ec9ff;
+  position: fixed; inset: 0; z-index: 70; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch;
+  background: radial-gradient(90% 50% at 50% 0%, #15151a 0%, #000 70%) fixed, #000; color: var(--tx); color-scheme: dark;
+  font-family: "Inter Cap", Inter, -apple-system, "Helvetica Neue", Arial, sans-serif; letter-spacing: -.01em;
+  will-change: transform; transform: translateX(100%);
+}
+.pz button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+.pz-barre { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: calc(10px + env(safe-area-inset-top, 0px)) 18px 10px; background: linear-gradient(#000 40%, transparent); }
+.pz-barre b { font-size: 17px; font-weight: 600; }
+.pz-rond { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--surf); display: grid; place-items: center; cursor: pointer; }
+.pz-rond svg.i { width: 22px; height: 22px; }
+.pz-corps { display: flex; flex-direction: column; gap: 14px; padding: 4px 18px calc(32px + env(safe-area-inset-bottom, 0px)); max-width: 520px; margin: 0 auto; }
+.pz-corps > * { will-change: transform, opacity; }
+/* Chiffres en points */
+.pz-hero { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px 0 2px; }
+.pz-mat { display: flex; gap: 10px; filter: drop-shadow(0 0 14px rgba(255,255,255,.18)); }
+.pz-g { display: grid; grid-template-columns: repeat(var(--w), 9px); grid-auto-rows: 9px; gap: 4px; }
+.pz-g i { display: block; border-radius: 50%; background: #fff; will-change: transform, opacity; }
+.pz-g i.on { box-shadow: 0 0 8px rgba(255,255,255,.55); }
+.pz-k { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--mu); }
+.pz-onde { width: 100%; height: 64px; margin-top: 4px; }
+.pz-onde svg { width: 100%; height: 100%; overflow: visible; }
+.pz-onde .o1, .pz-onde .o2 { fill: none; stroke: var(--orange); stroke-width: 2; stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(255,159,10,.7)); }
+.pz-onde .o2 { opacity: .55; }
+.pz-onde .reste { fill: none; stroke: rgba(255,255,255,.35); stroke-width: 1.2; }
+.pz-onde .rep { fill: #ffd9a0; }
+/* Cartes */
+.pz-carte { padding: 18px; border-radius: 28px; background: var(--card); }
+.pz-h { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--tx2); }
+/* Phrase qui roule */
+.pz-coach { background: linear-gradient(180deg, #1d1d20, #121214); }
+.pz-roll { display: flex; align-items: center; gap: .26em; white-space: nowrap; cursor: pointer; outline: none; font-size: 26px; font-weight: 600; letter-spacing: -.035em; line-height: 1.25; }
+.pz-lead { color: var(--mu); }
+.pz-slot { position: relative; display: block; height: 1.25em; color: var(--tx); clip-path: inset(0 -.5em); }
+.pz-mot { position: absolute; left: 0; top: 0; display: flex; }
+.pz-ch { display: inline-block; white-space: pre; will-change: transform, opacity; }
+.pz-sous { margin: 10px 0 0; font-size: 13.5px; color: var(--mu); line-height: 1.4; }
+/* Carte courbe */
+.pz-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.pz-lab { margin: 0; font-size: 13px; color: var(--mu); line-height: 18px; }
+.pz-grand { margin: 0; font-size: 34px; line-height: 40px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.pz-puce { padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap; background: var(--f2); color: var(--mu); }
+.pz-puce.ok { background: rgba(52,209,122,.14); color: var(--vert-t); }
+.pz-puce.ko { background: rgba(255,159,10,.14); color: var(--orange); }
+.pz-cw { position: relative; margin: 14px 0; }
+.pz-chart { display: block; width: 100%; height: 96px; overflow: visible; }
+.pz-ligne { fill: none; stroke: var(--vert); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.pz-dot { position: absolute; left: 0; top: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--vert); box-shadow: 0 0 10px rgba(52,209,122,.8); will-change: transform; }
+.pz-vide { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 13px; color: var(--mu); text-align: center; }
+.pz-vide[hidden] { display: none; }
+.pz-rseg { position: relative; display: flex; padding: 3px; border-radius: 999px; background: var(--f1); }
+.pz-rseg button { position: relative; z-index: 1; flex: 1; padding: 8px 0; border: 0; background: none; cursor: pointer; font-size: 13px; font-weight: 500; color: var(--mu); transition: color .2s; }
+.pz-rseg button.on { color: var(--tx); }
+.pz-pill { position: absolute; left: 0; top: 3px; bottom: 3px; border-radius: 999px; background: var(--f3); will-change: transform, width; }
+/* Compteur ± */
+.pz-stp { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 14px; background: var(--surf); border-radius: 24px; }
+.pz-txt b { display: block; font-size: 16px; font-weight: 500; }
+.pz-txt span { display: block; font-size: 12px; color: var(--mu); margin-top: 2px; }
+.pz-ctl { display: flex; align-items: center; gap: 6px; }
+.pz-b { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--f2); cursor: pointer; display: grid; place-items: center; will-change: transform; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.pz-b svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 2.2; }
+.pz-num { position: relative; width: 74px; height: 34px; overflow: hidden; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; will-change: transform; }
+.pz-num span { position: absolute; inset: 0; display: grid; place-items: center; will-change: transform, opacity; }
+.pz-ok { grid-column: 1 / -1; height: 48px; border: 0; border-radius: 999px; background: #fff; color: #000 !important; font-size: 15px; font-weight: 600; cursor: pointer; }
+.pz-ok:disabled { opacity: .5; }
+/* Segments du rythme */
+.pz-seg { position: relative; display: flex; padding: 4px; border-radius: 16px; background: var(--surf); }
+.pz-seg button { position: relative; z-index: 1; flex: 1; height: 38px; border: 0; background: none; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--mu); transition: color .25s; }
+.pz-seg button[aria-selected="true"] { color: #000; }
+.pz-hl { position: absolute; left: 0; top: 4px; height: 38px; border-radius: 12px; background: #fff; will-change: transform; }
+.pz-cap { position: relative; height: 22px; margin-top: 16px; text-align: center; }
+.pz-cap-t { position: absolute; left: 0; right: 0; top: 0; font-size: 14px; color: var(--tx2); will-change: transform, opacity, filter; }
+.pz-cap-t b { color: var(--tx); font-weight: 600; }
+/* Série */
+.pz-serie { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding-top: 24px; background: radial-gradient(70% 60% at 50% 20%, rgba(62,201,255,.22), transparent 70%), var(--card); }
+.pz-serie-h { position: relative; display: grid; place-items: center; width: 120px; height: 110px; }
+.pz-flamme { position: absolute; inset: 6px 22px; border-radius: 50% 50% 46% 46%; background: radial-gradient(60% 55% at 50% 60%, rgba(150,220,255,.85), rgba(62,140,255,.25) 60%, transparent 75%); filter: blur(14px); animation: pzRespire 3.2s ease-in-out infinite; }
+@keyframes pzRespire { 50% { transform: scale(1.08); opacity: .8; } }
+.pz-serie-n { position: relative; font-size: 64px; line-height: 1; font-weight: 700; letter-spacing: -.04em; text-shadow: 0 2px 14px rgba(62,201,255,.5); will-change: transform; }
+.pz-serie-l { margin: 0; font-size: 14px; color: var(--tx2); }
+.pz-semaines { display: flex; justify-content: space-between; gap: 6px; width: 100%; margin-top: 12px; }
+.pz-sem { flex: 1; aspect-ratio: 1; max-width: 38px; border-radius: 50%; border: 2px solid rgba(255,255,255,.18); display: grid; place-items: center; }
+.pz-sem.ok { border-color: transparent; background: rgba(62,201,255,.22); color: var(--bleu); }
+.pz-sem.cur { box-shadow: 0 0 0 3px rgba(62,201,255,.35); }
+.pz-sem svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+/* Texte qui « réfléchit » (analyse du scan) : reflet qui passe */
+.mo-reflet span { display: inline-block; background: linear-gradient(90deg, rgba(255,255,255,.55) 0%, #fff 45%, rgba(255,255,255,.55) 70%); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: moReflet 1.6s linear infinite; will-change: transform, opacity, filter; }
+@keyframes moReflet { from { background-position: 120% 0; } to { background-position: -100% 0; } }
+/* Ouvrir l'écran Poids depuis Aujourd'hui */
+.nb-tete .nb-poids { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; }
+.nb-tete .nb-poids svg.i { width: 14px; height: 14px; opacity: .6; }
+@media (prefers-reduced-motion: reduce) {
+  .pz-flamme, .mo-reflet span { animation: none !important; }
+}

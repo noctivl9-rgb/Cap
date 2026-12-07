@@ -112,7 +112,8 @@
     if (jour > t) jour = t;
     const titre = jour === t ? 'Aujourd’hui' : jour === shift(t, -1) ? 'Hier' : longDate(jour).replace(/^./, c => c.toUpperCase());
     return h('header', { class: 'nb-tete' },
-      h('div', { style: 'min-width:0' }, h('h1', null, h('button', { class: 'nb-titre', type: 'button', 'aria-label': titre + ', changer de jour', onclick: () => calendrier() }, titre)), h('p', null, sousTitre(d))),
+      h('div', { style: 'min-width:0' }, h('h1', null, h('button', { class: 'nb-titre', type: 'button', 'aria-label': titre + ', changer de jour', onclick: () => calendrier() }, titre)),
+        h('p', null, window.CapPoids ? h('button', { class: 'nb-poids', type: 'button', 'aria-label': sousTitre(d) + ', ouvrir le suivi du poids', onclick: () => window.CapPoids.ouvrir() }, sousTitre(d), icon('chev')) : sousTitre(d))),
       droite ? h('div', { class: 'nb-tete-d' }, droite) : null);
   };
   J.blocNutrition = d => {
@@ -777,11 +778,11 @@
       const g = ++st.gen;
       st.ctl = new AbortController();
       figer(st.apercu); scr.classList.add('analyse');
-      const t0 = Date.now(), b = h('b', null, 'Analyse du repas…');
+      const MO = window.CapMotion, t0 = Date.now(), b = MO ? MO.texteReflexion(['Je repère les aliments…', 'J’estime les quantités…', 'Je calcule les calories…', 'Presque fini…']) : h('b', null, 'Analyse du repas…');
       zone.textContent = '';
       const p = pilule('', () => st.ctl.abort()); p.replaceChild(b, p.querySelector('b'));
       U.add(zone, viseur(null, 'live'), p);
-      const iv = setInterval(() => { b.textContent = 'Analyse du repas… ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 1000);
+      const iv = setInterval(() => { if (!MO) b.textContent = 'Analyse du repas… ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 1000);
       try {
         const r = await AI.analyserRepas(st.blob, st.ctl.signal);
         if (g !== st.gen) return;
@@ -807,7 +808,7 @@
       arreterLecture();
       const g = ++st.gen;
       st.ctl = new AbortController();
-      zone.textContent = ''; U.add(zone, viseur(null, 'code live verrou'), pilule('Recherche du produit…', () => st.ctl.abort()));
+      zone.textContent = ''; U.add(zone, viseur(null, 'code live verrou'), (() => { const p = pilule('', () => st.ctl.abort()); if (window.CapMotion) p.replaceChild(window.CapMotion.texteReflexion(['Recherche du produit…', 'Lecture de la fiche…', 'Calcul de la note…']), p.querySelector('b')); else p.querySelector('b').textContent = 'Recherche du produit…'; return p; })());
       let delai = false; const minuteur = setTimeout(() => { delai = true; st.ctl.abort(); }, 12000);
       try { const row = await produitOFF(code, st.ctl.signal); if (g !== st.gen) return; dessinerZone(); montrerRes([row], 'off', row.nom); }
       catch (e) { if (g !== st.gen) return; dessinerZone(delai ? MSG_OFF.delai : e && e.name === 'AbortError' ? null : msgOFF(e)); lancerLecture(); }

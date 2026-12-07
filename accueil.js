@@ -128,7 +128,7 @@
     const { h, S, eur, wfmt, fr } = U(), K = window.CapKit, out = [];
     if (d.corps) {
       const pes = S.pesees.filter(r => typeof r.poids === 'number').sort((a, b) => a.date.localeCompare(b.date)), last = pes[pes.length - 1];
-      out.push(K.tuile({ mod: 'corps', icone: 'scale', titre: 'Poids', valeur: last ? wfmt(last.poids) : '–', sous: last ? (d.p.cible && d.p.objectif !== 'maintenir' ? 'objectif ' + wfmt(d.p.cible) : U().fmtD(last.date)) : 'aucune pesée', vide: !last, visuel: K.courbe(pes.slice(-12).map(r => ({ x: r.date, y: r.poids })), { l: 132, h: 34 }), onclick: () => U().aller('corps', null, 'evolution'), aria: 'Poids : ' + (last ? wfmt(last.poids) : 'aucune pesée') }));
+      out.push(K.tuile({ mod: 'corps', icone: 'scale', titre: 'Poids', valeur: last ? wfmt(last.poids) : '–', sous: last ? (d.p.cible && d.p.objectif !== 'maintenir' ? 'objectif ' + wfmt(d.p.cible) : U().fmtD(last.date)) : 'aucune pesée', vide: !last, visuel: K.courbe(pes.slice(-12).map(r => ({ x: r.date, y: r.poids })), { l: 132, h: 34 }), onclick: () => (window.CapPoids ? window.CapPoids.ouvrir() : U().aller('corps', null, 'evolution')), aria: 'Poids : ' + (last ? wfmt(last.poids) : 'aucune pesée') }));
     }
     if (d.argent && d.fin && d.fin.ok) {
       const n = d.fin.niveaux, pct = n.intermediaire.montant > 0 ? Math.max(0, Math.min(1, d.fin.actuelle / n.intermediaire.montant)) : 0;
