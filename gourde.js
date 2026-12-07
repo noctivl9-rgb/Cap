@@ -11,6 +11,8 @@
   // Silhouette intérieure de la gourde (épaule arrondie, fond arrondi) — viewBox 120 × 250
   const CORPS = 'M44 62 C44 74 16 80 15 102 L15 226 Q15 238 27 238 L93 238 Q105 238 105 226 L105 102 C104 80 76 74 76 62 Z';
   const HAUT = 70, BAS = 238, G = 10, D = 110, N = 28;
+  // Rendus Blender (dev/blender/gourde.py) : gourde vide, pleine, et l'inscription de chaque capacité
+  const IMG = 'img/gourde-', ETIQ = ['1,5L', '2L', '2,5L', '3L', '3,5L', '4L'];
   let uid = 0;
 
   // Inclinaison partagée : gyroscope si disponible sans autorisation, sinon le doigt
@@ -31,34 +33,51 @@
     const clipC = el('clipPath', { id: id + 'c' }, defs); el('path', { d: CORPS }, clipC);
     const clipE = el('clipPath', { id: id + 'w' }, defs); const eauClip = el('path', { d: '' }, clipE);
 
+    // Mode photo : gourde rendue dans Blender ; l'eau pleine est découpée sous la surface animée
+    const photo = el('g', { class: 'gd-photo' }, svg);
+    const imgVide = el('image', { href: IMG + 'vide.webp', x: 0, y: 0, width: 120, height: 250, preserveAspectRatio: 'none' }, photo);
+    el('image', { href: IMG + 'pleine.webp', x: 0, y: 0, width: 120, height: 250, preserveAspectRatio: 'none', 'clip-path': 'url(#' + id + 'w)' }, el('g', {}, photo));
+    const vec = el('g', { class: 'gd-vec' }, svg);
     // Anse et bouchon
-    el('path', { d: 'M46 31 L46 16 Q46 5 57 5 L63 5 Q74 5 74 16 L74 31', fill: 'none', stroke: 'url(#' + id + 'm)', 'stroke-width': 6.5, 'stroke-linecap': 'round' }, svg);
-    el('rect', { x: 39, y: 28, width: 42, height: 24, rx: 5, fill: 'url(#' + id + 'm)' }, svg);
-    for (let x = 43; x <= 77; x += 4) el('line', { x1: x, y1: 31, x2: x, y2: 49, stroke: '#000', 'stroke-opacity': .22, 'stroke-width': 1 }, svg);
-    el('rect', { x: 42, y: 51, width: 36, height: 12, rx: 2, fill: '#151518' }, svg);
+    el('path', { d: 'M46 31 L46 16 Q46 5 57 5 L63 5 Q74 5 74 16 L74 31', fill: 'none', stroke: 'url(#' + id + 'm)', 'stroke-width': 6.5, 'stroke-linecap': 'round' }, vec);
+    el('rect', { x: 39, y: 28, width: 42, height: 24, rx: 5, fill: 'url(#' + id + 'm)' }, vec);
+    for (let x = 43; x <= 77; x += 4) el('line', { x1: x, y1: 31, x2: x, y2: 49, stroke: '#000', 'stroke-opacity': .22, 'stroke-width': 1 }, vec);
+    el('rect', { x: 42, y: 51, width: 36, height: 12, rx: 2, fill: '#151518' }, vec);
     // Verre
-    el('path', { d: CORPS, fill: 'url(#' + id + 'v)', stroke: '#2b2c31', 'stroke-width': 1.4 }, svg);
+    el('path', { d: CORPS, fill: 'url(#' + id + 'v)', stroke: '#2b2c31', 'stroke-width': 1.4 }, vec);
     const dedans = el('g', { 'clip-path': 'url(#' + id + 'c)' }, svg);
     const txt = (fill, extra) => el('text', Object.assign({ x: 60, y: 168, 'text-anchor': 'middle', 'font-size': 44, 'font-weight': 800, 'letter-spacing': -2, fill, 'font-family': '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Cap", Arial, sans-serif' }, extra || {}), dedans);
     const etiquette = txt('url(#' + id + 't)');
-    const eau = el('path', { d: '', fill: 'url(#' + id + 'e)' }, dedans);
+    const eau = el('path', { d: '', fill: 'url(#' + id + 'e)', class: 'gd-vec' }, dedans);
     const bulles = el('g', {}, dedans);
-    const sousEau = el('g', { 'clip-path': 'url(#' + id + 'w)' }, dedans);
+    const sousEau = el('g', { 'clip-path': 'url(#' + id + 'w)', class: 'gd-vec' }, dedans);
     const etiquetteEau = txt('#8fb4ff', { 'fill-opacity': .55, x: 61.5 });
     sousEau.appendChild(etiquetteEau);
     const surface = el('path', { d: '', fill: 'none', stroke: '#9fc0ff', 'stroke-opacity': .85, 'stroke-width': 1.3 }, dedans);
-    // Reflets du verre et gouttes de condensation, par-dessus l'eau
-    el('rect', { x: 19, y: 92, width: 6, height: 138, rx: 3, fill: 'url(#' + id + 'r)' }, dedans);
-    el('rect', { x: 96, y: 100, width: 3, height: 124, rx: 1.5, fill: '#fff', 'fill-opacity': .08 }, dedans);
-    [[30, 118, 1.1], [84, 132, .9], [72, 196, 1.2], [38, 210, .8], [90, 214, 1], [52, 104, .7], [27, 160, .9], [80, 160, .7], [64, 226, .8]].forEach(g => el('circle', { cx: g[0], cy: g[1], r: g[2], fill: '#fff', 'fill-opacity': .38 }, dedans));
+    // Reflets du verre et gouttes de condensation, par-dessus l'eau (dessin de secours)
+    const reflets = el('g', { class: 'gd-vec' }, dedans);
+    el('rect', { x: 19, y: 92, width: 6, height: 138, rx: 3, fill: 'url(#' + id + 'r)' }, reflets);
+    el('rect', { x: 96, y: 100, width: 3, height: 124, rx: 1.5, fill: '#fff', 'fill-opacity': .08 }, reflets);
+    [[30, 118, 1.1], [84, 132, .9], [72, 196, 1.2], [38, 210, .8], [90, 214, 1], [52, 104, .7], [27, 160, .9], [80, 160, .7], [64, 226, .8]].forEach(g => el('circle', { cx: g[0], cy: g[1], r: g[2], fill: '#fff', 'fill-opacity': .38 }, reflets));
+    // Inscription rendue (« 2L »…) par-dessus l'eau : elle est imprimée sur la face avant du verre
+    const imgEtiq = el('image', { x: 0, y: 0, width: 120, height: 250, preserveAspectRatio: 'none', class: 'gd-etiq' }, svg);
+    let modePhoto = true;
+    const mode = v => { modePhoto = v; svg.classList.toggle('gd-en-photo', v); libelle(); };
+    imgVide.addEventListener('error', () => mode(false));
 
     // État physique
     let cap = o.capacite || 2000, ml = o.volume || 0;
     const niv = v => Math.max(0, Math.min(1, v / cap));
     let n = niv(ml), nv = 0, a = .6, phase = 0, pente = 0, penteV = 0, raf = 0, avant = 0, t = 0;
     const lesBulles = [];
-    const libelle = () => { const l = Math.round(cap / 500) / 2; const s = String(l).replace('.', ',') + 'L'; etiquette.textContent = s; etiquetteEau.textContent = s; };
-    libelle();
+    const libelle = () => {
+      const l = Math.round(cap / 500) / 2, s = String(l).replace('.', ',') + 'L', rendu = ETIQ.indexOf(s) >= 0;
+      etiquette.textContent = s; etiquetteEau.textContent = s;
+      if (rendu) imgEtiq.setAttribute('href', IMG + 'etiquette-' + s.replace(',', '-').toLowerCase() + '.webp');
+      imgEtiq.style.display = modePhoto && rendu ? '' : 'none';
+      etiquette.style.display = modePhoto && rendu ? 'none' : '';
+    };
+    mode(true);
 
     function dessiner() {
       const y0 = BAS - n * (BAS - HAUT);

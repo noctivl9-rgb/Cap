@@ -18,3 +18,7 @@
   background: rgba(255,255,255,.08); color: var(--ink-2); font: 600 13px var(--f); }
 .gd-moins svg.i { width: 15px; height: 15px; }
 .gd-moins:disabled { opacity: .35; }
+/* Gourde rendue dans Blender : on masque le dessin de secours ; la surface de l'eau reste tracée en direct */
+.gd-svg:not(.gd-en-photo) .gd-photo, .gd-svg:not(.gd-en-photo) .gd-etiq { display: none; }
+.gd-svg.gd-en-photo .gd-vec { display: none; }
+.gd-svg.gd-en-photo path[stroke="#9fc0ff"] { stroke: #a9c6ff; stroke-opacity: .55; stroke-width: 1; }
