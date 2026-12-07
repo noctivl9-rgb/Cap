@@ -9,12 +9,13 @@
   const NS = 'http://www.w3.org/2000/svg';
   const reduit = () => document.documentElement.classList.contains('anim-reduites') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const el = (tag, at, parent) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; };
-  // Silhouette intérieure de la gourde (épaule arrondie, fond arrondi) — viewBox 120 × 250, même tracé que le rendu Blender
-  const CORPS = 'M44 62 C44 74 16 80 15 102 L15 226 Q15 238 27 238 L93 238 Q105 238 105 226 L105 102 C104 80 76 74 76 62 Z';
-  const HAUT = 70, BAS = 238, G = 10, D = 110, N = 28, PENTE = 22;
+  // Silhouette intérieure de la gourde (bouteille fine, épaule ronde, fond arrondi) — viewBox 120 × 250, même tracé que le rendu Blender
+  const CORPS = 'M44.5 40 C44.5 55 23.5 52 23.5 74 L23.5 227 Q23.5 236.5 33 236.5 L87 236.5 Q96.5 236.5 96.5 227 L96.5 74 C96.5 52 75.5 55 75.5 40 Z';
+  const HAUT = 58, BAS = 237, G = 10, D = 110, N = 28, PENTE = 22;
   const BASE = 'img/gourde-noire.webp';
   const POLICE = '-apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Cap", Arial, sans-serif';
   let uid = 0;
+  const taille = s => s.length <= 2 ? 44 : 30;   // « 2L » en grand, « 2,5L » plus petit pour tenir dans la bouteille
 
   // Inclinaison partagée : gyroscope si disponible sans autorisation, sinon le doigt
   let incl = null, doigt = 0, doigtT = 0;
@@ -36,9 +37,9 @@ void main(){
   // corps de l'eau : bleu vif sous la surface, nuit vers le fond, ombré sur les bords du cylindre
   float pr=clamp(d/(${BAS}.-s+1.),0.,1.);
   vec3 c=mix(vec3(.17,.52,1.),vec3(.03,.11,.52),pow(pr,.8));
-  float sx=(X-60.)/46.;
+  float sx=(X-60.)/38.;
   c*=1.-.42*sx*sx;
-  c+=vec3(.08,.2,.36)*exp(-pow((X-33.)/6.,2.));
+  c+=vec3(.08,.2,.36)*exp(-pow((X-29.)/5.,2.));
   // lueurs mouvantes (lumière réfractée par la surface)
   float ca=sin(X*.085+t*.9+sin(Y*.05-t*.6)*1.6)*sin(Y*.07-t*.7+sin(X*.06+t*.4)*1.6);
   c+=vec3(.10,.22,.40)*smoothstep(.2,1.,ca)*(1.-pr)*.45;
@@ -92,7 +93,7 @@ void main(){
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, 240, 500); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 240, 500); ctx.scale(2, 2);
       ctx.fillStyle = '#ff0000'; ctx.fill(new Path2D(CORPS));
       ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#00ff00';
-      ctx.font = '800 44px ' + POLICE; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.font = '800 ' + taille(txt) + 'px ' + POLICE; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
       if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '-2px';
       ctx.fillText(txt, 60, 168);
       ctx.globalCompositeOperation = 'source-over';
@@ -133,10 +134,9 @@ void main(){
 
     // Dessin de secours (sans WebGL) : anse, bouchon, verre, eau, reflets
     const vec = el('g', { class: 'gd-vec' }, svg);
-    el('path', { d: 'M46 31 L46 16 Q46 5 57 5 L63 5 Q74 5 74 16 L74 31', fill: 'none', stroke: 'url(#' + id + 'm)', 'stroke-width': 6.5, 'stroke-linecap': 'round' }, vec);
-    el('rect', { x: 39, y: 28, width: 42, height: 24, rx: 5, fill: 'url(#' + id + 'm)' }, vec);
-    for (let x = 43; x <= 77; x += 4) el('line', { x1: x, y1: 31, x2: x, y2: 49, stroke: '#000', 'stroke-opacity': .22, 'stroke-width': 1 }, vec);
-    el('rect', { x: 42, y: 51, width: 36, height: 12, rx: 2, fill: '#151518' }, vec);
+    el('path', { d: 'M47 18 L47 10 Q47 3.5 54 3.5 L66 3.5 Q73 3.5 73 10 L73 18', fill: 'none', stroke: '#c9ccd3', 'stroke-opacity': .55, 'stroke-width': 6, 'stroke-linecap': 'round' }, vec);
+    el('rect', { x: 38, y: 16, width: 44, height: 21, rx: 4, fill: 'url(#' + id + 'm)', 'fill-opacity': .5 }, vec);
+    for (let x = 42; x <= 78; x += 4) el('line', { x1: x, y1: 18, x2: x, y2: 35, stroke: '#000', 'stroke-opacity': .22, 'stroke-width': 1 }, vec);
     el('path', { d: CORPS, fill: 'url(#' + id + 'v)', stroke: '#2b2c31', 'stroke-width': 1.4 }, vec);
     const dedans = el('g', { 'clip-path': 'url(#' + id + 'c)' }, svg);
     const vecIn = el('g', { class: 'gd-vec' }, dedans);
@@ -146,8 +146,8 @@ void main(){
     const sousEau = el('g', { 'clip-path': 'url(#' + id + 'w)' }, vecIn);
     const etiquetteEau = txt('#8fb4ff', { 'fill-opacity': .55, x: 61.5 }, sousEau);
     const surface = el('path', { d: '', fill: 'none', stroke: '#9fc0ff', 'stroke-opacity': .85, 'stroke-width': 1.3 }, vecIn);
-    el('rect', { x: 19, y: 92, width: 6, height: 138, rx: 3, fill: 'url(#' + id + 'r)' }, vecIn);
-    el('rect', { x: 96, y: 100, width: 3, height: 124, rx: 1.5, fill: '#fff', 'fill-opacity': .08 }, vecIn);
+    el('rect', { x: 28, y: 76, width: 4, height: 152, rx: 2, fill: 'url(#' + id + 'r)' }, vecIn);
+    el('rect', { x: 89, y: 80, width: 2.5, height: 144, rx: 1.2, fill: '#fff', 'fill-opacity': .08 }, vecIn);
     [[30, 118, 1.1], [84, 132, .9], [72, 196, 1.2], [38, 210, .8], [90, 214, 1], [52, 104, .7], [27, 160, .9], [80, 160, .7], [64, 226, .8]].forEach(g => el('circle', { cx: g[0], cy: g[1], r: g[2], fill: '#fff', 'fill-opacity': .38 }, vecIn));
     // Bulles (les deux modes) : sous la surface, par-dessus l'eau du shader
     const bulles = el('g', { 'clip-path': 'url(#' + id + 'w)' }, dedans);
@@ -158,7 +158,7 @@ void main(){
     let n = niv(ml), nv = 0, a = .6, phase = 0, pente = 0, penteV = 0, raf = 0, avant = 0, t = 0;
     const lesBulles = [];
     let texte = '';
-    const libelle = () => { const l = Math.round(cap / 500) / 2; texte = String(l).replace('.', ',') + 'L'; etiquette.textContent = texte; etiquetteEau.textContent = texte; };
+    const libelle = () => { const l = Math.round(cap / 500) / 2; texte = String(l).replace('.', ',') + 'L'; etiquette.textContent = texte; etiquetteEau.textContent = texte; etiquette.setAttribute('font-size', taille(texte)); etiquetteEau.setAttribute('font-size', taille(texte)); };
     libelle();
 
     function dessiner() {
@@ -220,7 +220,7 @@ void main(){
       // Ajout immédiat (le toucher anime tout de suite, l'enregistrement suit) : l'eau monte, ballotte d'un côté puis de l'autre
       ajouter(pas) {
         ml += pas; nv += .9; a = Math.max(a, 2.2); penteV += sens * 7; sens = -sens;
-        for (let i = 0; i < 9; i++) { const b = { x: 24 + Math.random() * 72, y: BAS - 4 - Math.random() * 18, v: 20 + Math.random() * 30, p: Math.random() * 6, c: el('circle', { r: (.8 + Math.random() * 1.8).toFixed(1), fill: '#cfe0ff', 'fill-opacity': .55 }, bulles) }; lesBulles.push(b); }
+        for (let i = 0; i < 9; i++) { const b = { x: 28 + Math.random() * 64, y: BAS - 4 - Math.random() * 18, v: 20 + Math.random() * 30, p: Math.random() * 6, c: el('circle', { r: (.8 + Math.random() * 1.8).toFixed(1), fill: '#cfe0ff', 'fill-opacity': .55 }, bulles) }; lesBulles.push(b); }
         btn.animate && btn.animate([{ transform: 'scale(1)' }, { transform: 'scale(.82)' }, { transform: 'scale(1.06)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' });
         try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) {}
         if (window.CapSon) window.CapSon.jouer('selection');
