@@ -1,7 +1,7 @@
 # Cap — gourde rendue avec Blender (Cycles), script réutilisable.
 # Lance : blender -b -P dev/blender/gourde.py -- <dossier_sortie> [echantillons]
 # Produit gourde-noire.png (360 × 750, repère de gourde.js : viewBox 120 × 250, rendu ×3, caméra orthographique) :
-# bouteille fine en verre noir brillant, épaule ronde, bouchon transparent strié avec anse, gouttes de condensation.
+# bouteille fine en verre noir brillant, épaule ronde, bouchon transparent strié avec anse.
 # L'eau et l'inscription (« 2L ») sont calculées en direct dans l'appli par le shader de gourde.js, par-dessus ce rendu.
 # Éclairage : HDRI « studio » fournie avec Blender (CC0) + boîtes à lumière verticales (reflets en bandes sur le verre).
 import bpy, bmesh, math, sys, os
@@ -55,7 +55,6 @@ def principled(nom, **k):
     return m, b
 noir, _ = principled('Verre noir', **{'Base Color': (0.004, 0.004, 0.005, 1), 'Roughness': 0.03, 'IOR': 1.45, 'Coat Weight': 1.0, 'Coat Roughness': 0.015})
 clair, bc = principled('Plastique clair', **{'Base Color': (0.96, 0.97, 0.98, 1), 'Transmission Weight': 1.0, 'Roughness': 0.03, 'IOR': 1.49})
-goutte, _ = principled('Gouttes', **{'Base Color': (0.01, 0.01, 0.012, 1), 'Roughness': 0.2, 'IOR': 1.333, 'Coat Weight': 0.6, 'Coat Roughness': 0.08})  # gouttes : simples points de lumière sur le noir
 # Stries verticales du bouchon
 nt = clair.node_tree
 tc = nt.nodes.new('ShaderNodeTexCoord'); sep = nt.nodes.new('ShaderNodeSeparateXYZ'); nt.links.new(tc.outputs['Object'], sep.inputs[0])
@@ -79,29 +78,6 @@ def revolution(nom, pts, mat, seg=160, lisse=True):
     return ob
 
 corps = revolution('Bouteille', [P(60, 34)] + [P(x, y) for x, y in prof], noir)
-
-# Gouttes de condensation sur tout le corps (nœuds de géométrie), sur une peau à peine plus large que le verre
-peau = revolution('Peau', [P(x + 0.25, y) for x, y in prof if 50 <= y <= 232], goutte, lisse=False)
-ng = bpy.data.node_groups.new('Condensation', 'GeometryNodeTree')
-ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
-ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
-N_ = ng.nodes; L_ = ng.links
-gi = N_.new('NodeGroupInput'); go = N_.new('NodeGroupOutput')
-dist = N_.new('GeometryNodeDistributePointsOnFaces'); dist.distribute_method = 'POISSON'
-dist.inputs['Distance Min'].default_value = 0.05; dist.inputs['Density Max'].default_value = 380; dist.inputs['Seed'].default_value = 11
-L_.new(gi.outputs['Geometry'], dist.inputs['Mesh'])
-sph = N_.new('GeometryNodeMeshUVSphere'); sph.inputs['Segments'].default_value = 12; sph.inputs['Rings'].default_value = 8; sph.inputs['Radius'].default_value = 0.0075
-rnd = N_.new('FunctionNodeRandomValue'); rnd.data_type = 'FLOAT'; rnd.inputs['Min'].default_value = 0.25; rnd.inputs['Max'].default_value = 1.0
-pw = N_.new('ShaderNodeMath'); pw.operation = 'POWER'; pw.inputs[1].default_value = 3.0; L_.new(rnd.outputs['Value'], pw.inputs[0])
-cz = N_.new('ShaderNodeMath'); cz.operation = 'MULTIPLY'; cz.inputs[1].default_value = 0.45; L_.new(pw.outputs[0], cz.inputs[0])
-cxyz = N_.new('ShaderNodeCombineXYZ'); L_.new(pw.outputs[0], cxyz.inputs['X']); L_.new(pw.outputs[0], cxyz.inputs['Y']); L_.new(cz.outputs[0], cxyz.inputs['Z'])
-inst = N_.new('GeometryNodeInstanceOnPoints')
-L_.new(dist.outputs['Points'], inst.inputs['Points']); L_.new(sph.outputs['Mesh'], inst.inputs['Instance'])
-L_.new(dist.outputs['Rotation'], inst.inputs['Rotation']); L_.new(cxyz.outputs[0], inst.inputs['Scale'])
-real = N_.new('GeometryNodeRealizeInstances'); L_.new(inst.outputs[0], real.inputs[0])
-sm = N_.new('GeometryNodeSetShadeSmooth'); L_.new(real.outputs[0], sm.inputs['Geometry'])
-L_.new(sm.outputs[0], go.inputs['Geometry'])
-peau.modifiers.new('Condensation', 'NODES').node_group = ng
 
 # Bouchon transparent strié + anse en boucle (même plastique)
 bpy.ops.mesh.primitive_cylinder_add(vertices=160, radius=0.22, depth=0.21, location=(0, 0, P(0, 26.5)[1]))
