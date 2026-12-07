@@ -95,7 +95,7 @@
     let phase = 0;
     const progres = () => D.actuel === null || D.depart === D.cible ? 0 : m.borne((D.depart - D.actuel) / (D.depart - D.cible), 0.04, 1);
     m.inscrire({ el: onde, frame(dt) { m.pas(P, dt); if (!m.reduit()) phase += dt * 1.6; }, render() {
-      const xe = 8 + P.x * (W0 - 16), mid = H0 / 2, A = 15;
+      const xe = 8 + P.x * (W0 - 16), mid = H0 / 2, A = 15 * Math.min(1, xe / 140); // petite vague tant que la progression est courte
       const ligne = sgn => { let d = ''; for (let x = 0; x <= xe; x += 3) { const u = xe ? x / xe : 0, env = Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.5 + 0.5 * u * u)), 0.7) * Math.min(1, u * 6); d += (d ? 'L' : 'M') + x.toFixed(1) + ' ' + (mid + sgn * A * env * Math.sin(x / 19 - phase)).toFixed(2); } return d || 'M0 ' + mid; };
       o1.setAttribute('d', ligne(1)); o2.setAttribute('d', ligne(-1));
       reste.setAttribute('d', 'M' + xe.toFixed(1) + ' ' + mid + 'H' + W0);
@@ -141,7 +141,7 @@
     const val = m.ressort('valeur', 0), PX = m.ressort('pilule', 0), PW = m.ressort('pilule', 0);
     const grand = h('p', { class: 'pz-grand num' }), lab = h('p', { class: 'pz-lab' }), puce = h('span', { class: 'pz-puce' });
     const ligneC = document.createElementNS('http://www.w3.org/2000/svg', 'path'), aire = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    const svg = h('div', { class: 'pz-cw', html: '<svg class="pz-chart" aria-hidden="true"><defs><linearGradient id="pz-aire" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d17a" stop-opacity=".32"/><stop offset="1" stop-color="#34d17a" stop-opacity="0"/></linearGradient></defs></svg>' });
+    const svg = h('div', { class: 'pz-cw', html: '<svg class="pz-chart" aria-hidden="true"><defs><linearGradient id="pz-aire" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8fcaa2" stop-opacity=".28"/><stop offset="1" stop-color="#8fcaa2" stop-opacity="0"/></linearGradient></defs></svg>' });
     const chart = svg.querySelector('svg'); aire.setAttribute('fill', 'url(#pz-aire)'); ligneC.setAttribute('class', 'pz-ligne'); chart.append(aire, ligneC);
     const point = h('span', { class: 'pz-dot' }); svg.appendChild(point);
     const vide = h('p', { class: 'pz-vide' }, 'Ajoute au moins 2 pesées pour voir ta courbe.');
@@ -153,7 +153,7 @@
       ir = i; btnsR.forEach((b, k) => { b.classList.toggle('on', k === i); b.setAttribute('aria-pressed', String(k === i)); });
       PX.t = btnsR[i].offsetLeft; PW.t = btnsR[i].offsetWidth; if (!PW.x) { PX.x = PX.t; PW.x = PW.t; }
       const rows = D.rows, n = RANGES[i][1];
-      vide.hidden = rows.length >= 2;
+      vide.hidden = rows.length >= 2; chart.style.opacity = rows.length >= 2 ? '' : '0'; point.hidden = rows.length < 2;
       if (rows.length < 2) { pts.forEach(p => { p.t = 0.5; }); aVar = false; val.t = 0; lab.textContent = 'Variation'; puce.textContent = '–'; puce.className = 'pz-puce'; return; }
       const fin = ms(rows[rows.length - 1].date), debut = n ? fin - n * JOUR : ms(rows[0].date);
       const vs = pts.map((_, k) => poidsA(rows, debut + (fin - debut) * k / 11));
