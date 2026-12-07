@@ -24,7 +24,7 @@
       { cle: 'kcal', nom: 'Calories', unite: 'kcal', couleur: '#ff9f0a', dec: 0, pts: kcal },
       { cle: 'eau', nom: 'Eau', unite: 'L', couleur: '#64d2ff', dec: 1, pts: eau },
       { cle: 'act', nom: 'Activité', unite: 'min', couleur: '#30d158', dec: 0, pts: act }
-    ];
+    ].concat(window.CapSante ? window.CapSante.series() : []);
   }
 
   function ouvrir() {
@@ -46,8 +46,9 @@
     const grosN = h('b', { class: 'pg2-pct num' }, pct === null ? '—' : '0');
     const hero = h('section', { class: 'pg2-hero' }, h('div', { class: 'pg2-ligne' }, grosN, pct === null ? null : h('span', { class: 'pg2-u' }, '%')), h('p', { class: 'pg2-k' }, 'Vers ton objectif de poids'), h('p', { class: 'pg2-ph' }, phrase));
 
-    const g = window.CapGraphe.creer({ series: ser, plage: 1, hauteur: 200 });
-    const carteG = h('section', { class: 'pg2-carte' }, g.el, h('p', { class: 'pg2-aide' }, 'Glisse le doigt sur le graphique pour voir chaque jour.'));
+    const avec = ser.filter(x => x.pts.length).map(x => x.cle), deux = ['poids'].concat(['act', 'pas', 'kcal', 'eau', 'sommeil'].filter(k => avec.indexOf(k) >= 0).slice(0, 1));
+    const g = window.CapGraphe.creer({ series: ser, plage: 1, hauteur: 200, visibles: avec.indexOf('poids') >= 0 ? deux : avec.slice(0, 2) });
+    const carteG = h('section', { class: 'pg2-carte' }, g.el, h('p', { class: 'pg2-aide' }, 'Glisse le doigt sur le graphique pour voir chaque jour. Touche une pastille pour ajouter une courbe.'));
 
     // Moyennes sur 30 jours
     const lim = Date.now() - 30 * 864e5;

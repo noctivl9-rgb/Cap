@@ -809,15 +809,18 @@
       const p = pilule('', () => st.ctl.abort()); p.replaceChild(b, p.querySelector('b'));
       U.add(zone, viseur(null, 'live'), p);
       const iv = setInterval(() => { if (!MO) b.textContent = 'Analyse du repas… ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 1000);
+      // écran d'analyse : la photo et les étapes qui se cochent (analyse.js)
+      const anim = window.CapAnalyse ? window.CapAnalyse.lancer({ image: st.apercu, onAnnuler: () => st.ctl.abort() }) : null;
       try {
         const r = await AI.analyserRepas(st.blob, st.ctl.signal);
-        if (g !== st.gen) return;
+        if (g !== st.gen) { if (anim) anim.fermer(); return; }
+        if (anim) await anim.terminer();
         const rows = r.aliments.map(a => { const bb = F.parNom(a.nom); const garder = bb && ['Plats', 'Sucré', 'Boissons', 'Laitiers', 'Fruits'].indexOf(bb.cat) < 0 && bb.id !== 'frites'; return { nom: bb ? bb.n : a.nom, grammes: a.grammes, cuisson: bb ? (garder ? a.cuisson : 'aucune') : a.cuisson, confiance: a.confiance, par100: bb || a.par100 }; });
         if (!rows.length) { figer(null); dessinerZone(r.remarque || 'Aucun aliment reconnu. Essaie une autre photo.'); return; }
         dessinerZone();
         vib(20);
         montrerRes(rows, 'scan', rows.map(x => x.nom).join(', '), r.remarque);
-      } catch (e) { if (g === st.gen) { figer(null); dessinerZone(AI.erreur(e)); } }
+      } catch (e) { if (anim) anim.fermer(); if (g === st.gen) { figer(null); dessinerZone(AI.erreur(e)); } }
       finally { clearInterval(iv); scr.classList.remove('analyse'); }
     }
     async function codeDepuisPhoto(file) {

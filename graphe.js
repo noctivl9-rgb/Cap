@@ -3,7 +3,7 @@
  * affiche la date et les valeurs de ce jour (comme l'appli Bourse d'Apple). Petite vibration à chaque jour franchi.
  * Plages : 7 jours, 30 jours, 90 jours, Tout. Pastilles pour afficher ou masquer chaque courbe.
  * Chaque courbe a sa propre échelle (unités différentes) ; seules les valeurs mesurées sont tracées, rien n'est inventé.
- * CapGraphe.creer({ series: [{ cle, nom, unite, couleur, dec, pts: [[ms, valeur], …] }], plage?: 1, hauteur?: 190 }) → { el, maj(series) } */
+ * CapGraphe.creer({ series: [{ cle, nom, unite, couleur, dec, pts: [[ms, valeur], …] }], plage?: 1, hauteur?: 190, visibles?: [cles] }) → { el, maj(series) } */
 (function () {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg', JOUR = 864e5;
@@ -34,7 +34,7 @@
 
   function creer(o) {
     let series = o.series || [], ip = o.plage === undefined ? 1 : o.plage, vu = {}, H = o.hauteur || 190;
-    series.forEach(s => { vu[s.cle] = true; });
+    series.forEach(s => { vu[s.cle] = !o.visibles || o.visibles.indexOf(s.cle) >= 0; }); // au départ : les courbes demandées (lisible), les autres d'un geste
     const racine = div('gr');
     const tete = div('gr-tete'), teteD = div('gr-date'), teteV = div('gr-vals');
     tete.append(teteD, teteV);

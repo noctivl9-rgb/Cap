@@ -1,15 +1,15 @@
 /* Cap — Progression visuelle : photos du corps, privées et facultatives.
  * Principes : aucune retouche, aucune analyse automatique (ni masse grasse, ni poids, ni santé), rien n'est envoyé à une IA.
  * Stockage : dans l'appli Claude, fichiers privés de l'artefact (assets) ; ailleurs, IndexedDB de cet appareil (jamais synchronisé).
- * Métadonnées (collection « photos ») : { v: 2, date, categorie: face|profil|dos|libre, note?, poids?, tour?, assetId?|localId?, url?,
+ * Métadonnées (collection « photos ») : { v: 2, date, categorie: face|profil|dos|visage|libre, note?, poids?, tour?, assetId?|localId?, url?,
  *   largeur, hauteur, octets, empreinte (SHA-256 du fichier enregistré), ts, suppression? ('en_attente' si le fichier n'a pas pu être effacé) }.
  * Contrôles à l'entrée : type image (JPEG, PNG, HEIC/HEIF, WebP), 25 Mo maximum, 200 px minimum ; enregistrement en JPEG ≤ 1600 px.
  * Migration : les photos v1 { date, assetId, url } sont lues comme catégorie « libre » (normaliser) et réécrites en v2 une fois (migrer). */
 (function () {
   'use strict';
   const U = () => window.CapUI;
-  const CATS = [['face', 'Face'], ['profil', 'Profil'], ['dos', 'Dos'], ['libre', 'Libre']];
-  const NOM_CAT = { face: 'Face', profil: 'Profil', dos: 'Dos', libre: 'Libre' };
+  const CATS = [['face', 'Face'], ['profil', 'Profil'], ['dos', 'Dos'], ['visage', 'Visage'], ['libre', 'Libre']];
+  const NOM_CAT = { face: 'Face', profil: 'Profil', dos: 'Dos', visage: 'Visage', libre: 'Libre' };
   let assets = null, filtre = 'toutes', migre = false;
   const urls = {}; // localId → URL d'objet (cache d'affichage)
 
@@ -139,6 +139,18 @@
       h('p', { class: 'foot muted' }, 'Même lumière, même heure et même distance d’une fois à l’autre rendent la comparaison honnête.'), err, save], { focus: false });
   }
 
+  // Enregistrement direct d'une image déjà prise (photo guidée du visage, visage.js)
+  async function enregistrer(fichier, categorie) {
+    const { dayId, put, uid } = U();
+    const c = await compresser(fichier), blob = c.blob;
+    const doc = { v: 2, date: dayId(), categorie, largeur: c.largeur, hauteur: c.hauteur, octets: blob.size, ts: new Date().toISOString() };
+    const em = await empreinte(blob); if (em) doc.empreinte = em;
+    if (assets) { const r = await assets.upload(blob); doc.assetId = r.id; doc.url = r.url; }
+    else { doc.localId = 'ph' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await local.put(doc.localId, blob); }
+    await put('photos', uid(), doc);
+    return doc;
+  }
+
   // ---------- Détail, export, suppression ----------
   async function telecharger(p) {
     try {
@@ -236,7 +248,7 @@
       retirerConsentement: async () => { try { await savePrefs({ photosCorps: null }); toast('Consentement retiré. Tes photos restent jusqu’à ce que tu les supprimes.'); } catch (e) { toast('Échec, réessaie'); } },
       toutSupprimer: async () => { let reste = 0; for (const p of liste()) { try { await supprimer(p); } catch (e) { reste++; } } toast(reste ? reste + ' photo(s) n’ont pas pu être effacées : réessaie connecté.' : 'Photos supprimées'); } };
   }
-  const API = { view, ajouter, normaliser, supprimerFichier, supprimer, verifierFichier, reglages, CATS, init: initAssets };
+  const API = { view, ajouter, normaliser, supprimerFichier, supprimer, verifierFichier, reglages, CATS, init: initAssets, enregistrer, liste, img, source, consenti, consentement };
   if (typeof module === 'object' && module.exports) module.exports = API;
   else { window.CapPhotos = API; if (document.readyState !== 'loading') setTimeout(initAssets, 0); else document.addEventListener('DOMContentLoaded', initAssets); }
 })();

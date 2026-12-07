@@ -1378,10 +1378,30 @@
     return [h('section', { class: 'pf-bloc', 'aria-labelledby': 'pf-etat' }, h('h2', { id: 'pf-etat', class: 'pf-h' }, 'État'), etat),
       cons.length ? h('section', { class: 'pf-bloc', 'aria-labelledby': 'pf-conf' }, h('div', { class: 'kt' }, h('h2', { id: 'pf-conf', class: 'pf-h' }, iaOn ? 'Confidentialité et IA' : 'Confidentialité'), K ? K.info('Confidentialité', 'Chaque usage a son propre accord. Rien n’est partagé par défaut, et chaque accord se retire ici.') : null), cons) : null];
   }
+  // En-tête du Profil : photo (dernière photo du visage), chiffres réels, raccourcis utiles
+  function heroProfil(d) {
+    const p = d.p, prenom = (p.prenom || '').trim();
+    const av = h('span', { class: 'pfh-av' }, prenom ? prenom.charAt(0).toUpperCase() : icon('person'));
+    try { const P = window.CapPhotos, l = P && P.liste ? P.liste().filter(x => x.categorie === 'visage') : []; if (l.length) { av.textContent = ''; av.appendChild(P.img(l[0])); } } catch (e) { /* pas de photo */ }
+    const jours = new Set(); Object.keys(S.journaux || {}).forEach(k => { const j = S.journaux[k]; if ((j.items || []).length || j.eauMl) jours.add(k); }); S.pesees.forEach(r => jours.add(r.date)); S.seances.forEach(l => jours.add(l.date));
+    const st = (n, t) => h('div', { class: 'pfh-st' }, h('b', { class: 'num' }, String(n)), h('small', null, t));
+    const ra = (ic, t, s2, fn, svg) => h('button', { class: 'pfh-ra press', type: 'button', onclick: fn }, h('span', { class: 'pfh-ri' }, svg ? h('span', { html: svg }) : icon(ic)), h('b', null, t), h('small', null, s2));
+    const vActif = window.CapVerrou && window.CapVerrou.actif();
+    const sante = window.CapSante && window.CapSante.lire();
+    const raccourcis = [
+      window.CapProgres && d.corps ? ra('chart', 'Tes progrès', 'Courbes', () => window.CapProgres.ouvrir()) : null,
+      window.CapVisage && d.corps ? ra('camera', 'Ton visage', 'Avant / après', () => window.CapVisage.ouvrir()) : null,
+      window.CapSante && d.corps ? ra('heart', 'Santé', sante ? sante.n + ' jours importés' : 'Importer', () => window.CapSante.ouvrir()) : null,
+      window.CapVerrou ? ra(null, 'Code privé', vActif ? 'Activé' : 'Désactivé', () => (vActif ? window.CapVerrou.retirer(ok => { if (ok) { toast('Code privé retiré'); renderMain(); } }) : window.CapVerrou.choisir(ok => { if (ok) { toast('Code privé activé'); renderMain(); } })), '<svg viewBox="0 0 24 24" class="i"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>') : null].filter(Boolean);
+    return h('section', { class: 'pfh' },
+      h('div', { class: 'pfh-id' }, av, h('div', null, h('h2', null, prenom || 'Toi'), h('p', null, [p.age ? p.age + ' ans' : null, d.corps && p.objectif ? ({ perdre: 'Perte de gras', maintenir: 'Maintien', prendre: 'Prise de muscle' })[p.objectif] : null].filter(Boolean).join(' · ')))),
+      h('div', { class: 'pfh-stats' }, st(jours.size, 'jours suivis'), st(S.pesees.length, 'pesées'), st(S.seances.length, 'séances')),
+      raccourcis.length ? h('div', { class: 'pfh-ras' }, raccourcis) : null);
+  }
   function viewReglages(d) {
-    const p = d.p; const out = [largeTitle('Profil', ['corps', 'argent', 'entreprise'].filter(m => (p.domaines || []).indexOf(m) >= 0).map(m => ({ corps: 'Corps', argent: 'Argent', entreprise: 'Projet' })[m]).join(' · ') + (p.age ? ' · ' + p.age + ' ans' : ''))];
+    const p = d.p; const out = [largeTitle('Profil')];
     const repl = (titre, ...kids) => h('details', { class: 'pf-rep' }, h('summary', null, titre), kids);
-    out.push(...centreConfiance(d));
+    out.push(heroProfil(d));
     out.push(h('div', { class: 'kt' }, h('h2', { class: 'pf-h' }, 'Tes réponses'), window.CapKit ? window.CapKit.info('Tes réponses', 'Chaque réponse se modifie seule, sans refaire tout le questionnaire. L’ancienne version de ton profil est gardée dans l’historique.') : null));
     const lbl = (arr, v) => { const x = arr.find(a => a[0] === v); return x ? x[1] : '—'; };
     const v = (val, unit) => has(val) ? (typeof val === 'number' ? fr(val, val % 1 ? 1 : 0) : val) + (unit ? ' ' + unit : '') : 'Non renseigné';
@@ -1442,6 +1462,7 @@
     }
     if (window.CapDonnees) out.push(window.CapDonnees.section());
     const i0 = out.length;
+    out.push(...centreConfiance(d));
     const sonOn = !!(window.CapSon && window.CapSon.actif());
     const animOn = !!store.get('cap-anim-reduites');
     out.push(section(null, null, h('div', { class: 'cap' }, 'Préférences'), h('div', { class: 'panel flush' },
