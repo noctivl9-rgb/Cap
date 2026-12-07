@@ -1128,11 +1128,18 @@
         h('small', null, [e.repos ? 'Repos ' + e.repos + ' s' : null, 'Alternative : ' + (e.alternative || 'aucune avec ton matériel'), e.consigne || null, e.raison ? 'Pourquoi : ' + e.raison : null, e.horsBibliotheque ? 'Hors bibliothèque, non vérifié par Cap' : null].filter(Boolean).join(' · '))))),
       h('div', { class: 'ia-actions' }, h('button', { class: 'btn', type: 'button', onclick: () => { close(); setTimeout(() => lancerSeance(se), 60); } }, 'Commencer'), h('button', { class: 'btn secondary', type: 'button', onclick: () => logSeance(se) }, 'Déjà faite'))], { focus: false });
   }
+  // Test de niveau avec l'humain 3D (niveau.js) : carte d'entrée dans Corps › Programme
+  function carteNiveau() {
+    if (!window.CapNiveau) return null;
+    const tn = (S.profil || {}).testNiveau, hum = window.CapNiveau.sprite('tractions', { duree: 2600 });
+    return h('button', { class: 'nv-carte press', type: 'button', onclick: () => window.CapNiveau.ouvrir() }, hum.el,
+      h('span', { class: 'nv-carte-t' }, h('b', null, tn ? 'Refaire mon test de niveau' : 'Teste ton niveau'), h('small', null, tn ? 'Dernier test le ' + fmtD(tn.date.slice(0, 10)) + ' · ' + ({ debutant: 'Débutant', intermediaire: 'Intermédiaire', avance: 'Avancé' })[tn.global] : 'Pompes, tractions, dips, squat, soulevé de terre : Cap calcule ton point de départ')), icon('chev'));
+  }
   function viewProg(d) {
     const pr = d.prog;
     const out = [largeTitle('Séance')];
     if (!pr || !pr.ok) { out.push(h('div', { class: 'vide' }, h('p', null, 'Il manque des réponses pour construire ton programme.'), h('button', { class: 'btn', type: 'button', onclick: () => startOnboarding(Object.assign({}, S.profil), { only: missingSteps(), fresh: true }) }, 'Compléter mes réponses'))); return out; }
-    if (!pr.seances.length) { out.push(h('div', { class: 'vide' }, h('p', null, pr.note), h('button', { class: 'btn', type: 'button', onclick: () => editStep('jours') }, 'Ajouter des séances'))); return out; }
+    if (!pr.seances.length) { out.push(h('div', { class: 'vide' }, h('p', null, pr.note), h('button', { class: 'btn', type: 'button', onclick: () => editStep('jours') }, 'Ajouter des séances')), ...[carteNiveau()].filter(Boolean)); return out; }
     const a = d.adapt, viaIA = pr.origine === 'ia_validee', t = dayId();
     const nx = prochaineSeance(pr), faiteAuj = S.seances.some(l => l.date === t);
     // 1. La séance qui compte
@@ -1148,6 +1155,7 @@
           auj && !faiteAuj ? h('button', { class: 'btn pg-go', type: 'button', onclick: () => lancerSeance(se) }, 'Commencer la séance') : h('button', { class: 'btn secondary', type: 'button', onclick: () => detailSeance(se) }, 'Voir la séance'),
           auj && !faiteAuj ? h('div', { class: 'pg-sec' }, h('button', { class: 'btn text', type: 'button', onclick: () => logSeance(se) }, 'Déjà faite'), nx.reportee ? null : h('button', { class: 'btn text', type: 'button', onclick: () => reporterSeance(se) }, 'Reporter à demain')) : null)));
     }
+    { const c = carteNiveau(); if (c) out.push(c); }
     // 2. La semaine en un coup d'œil : 7 jours, prévu / fait / aujourd'hui
     const lundi = new Date(Date.parse(t + 'T12:00:00Z') - ((new Date(t + 'T12:00').getDay() + 6) % 7) * 864e5);
     const jours = [];

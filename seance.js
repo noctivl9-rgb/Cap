@@ -96,6 +96,7 @@
       const suivantBtn = h('button', { class: 'btn ' + (dernier ? '' : 'secondary'), type: 'button', onclick: () => dernier ? terminer() : exercice(i + 1) }, dernier ? 'Terminer la séance' : 'Exercice suivant');
       poser(nomEx(i), [
         st.remplaces[i] ? h('p', { class: 'sg-remp' }, 'Remplace : ' + st.remplaces[i].de) : null,
+        (() => { const N = window.CapNiveau, sid = N && !st.remplaces[i] ? N.spritePour(e.id) : null; if (!sid) return null; const c = N.cible(e.id); return h('div', { class: 'sg-humain' }, N.sprite(sid).el, c ? h('p', { class: 'sg-test' }, 'D’après ton test : ' + c) : null); })(),
         h('p', { class: 'sg-cible' + (String(e.reps).length > 5 ? ' long' : '') }, cardio ? e.reps : h('span', null, h('b', null, String(e.series)), ' × ', h('b', null, String(e.reps)))),
         h('p', { class: 'sg-sous' }, cardio ? 'Cardio' : 'séries × répétitions' + (e.repos ? ' · repos ' + e.repos + ' s' : '')),
         compteur, reposZone,
