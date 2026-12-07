@@ -32,11 +32,11 @@
 .fx-ri.on svg.i { color: var(--c); }
 .fx-accueil .fx-fil { flex: none; }
 
-/* Fil : questions passées puis question du moment, collées en bas */
+/* Fil : questions passées puis question du moment, en partant du haut (pas de grand vide au-dessus) */
 .fx-fil { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 6px 20px 10px; scrollbar-width: none;
   -webkit-mask-image: linear-gradient(180deg, transparent, #000 36px); mask-image: linear-gradient(180deg, transparent, #000 36px); }
 .fx-fil::-webkit-scrollbar { display: none; }
-.fx-hist { list-style: none; margin: auto 0 0; padding: 18px 0 0; display: flex; flex-direction: column; gap: 12px; }
+.fx-hist { list-style: none; margin: 0; padding: 18px 0 0; display: flex; flex-direction: column; gap: 12px; }
 .fx-hist li { display: flex; flex-direction: column; gap: 7px; }
 .fx-hist p { margin: 0; display: flex; align-items: center; gap: 9px; font-size: 14px; line-height: 1.3; color: rgba(235,235,245,.5); }
 .fx .fx-coche { color: #000; }
