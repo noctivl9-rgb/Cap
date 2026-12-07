@@ -601,12 +601,21 @@
 
   // ================================================================ Moteur du questionnaire
   let OB = null; // { A, idx, dir, returnTo, only }
-  function visibleSteps(A, only) { return STEPS.filter(s => (!s.when || s.when(A)) && (!only || only.indexOf(s.id) >= 0 || s.id === 'bilan' || s.id === 'plan')); }
+  // Questionnaire court : seules les questions indispensables au plan sont posées au départ. Les autres reçoivent
+  // une valeur prudente (DEFAUTS), signalée dans le bilan, et se règlent plus tard dans Profil › Tes réponses.
+  const ESSENTIEL = ['domaines', 'age', 'sexe', 'taille', 'poids', 'objectif', 'cible', 'delai', 'faisabilite', 'jours', 'regime',
+    'revenus', 'fixes', 'variables', 'epargne', 'reve', 'reveAnnee', 'competences', 'heuresProjet', 'pays', 'bilan', 'plan'];
+  const DEFAUTS = { tempsLibre: 15, activite: 'assis', autreSport: 0, niveau: 'debutant', minutes: 45, lieu: 'salle', prioriteSport: 'auto',
+    contraintes: ['aucune'], modeSimple: false, remboursements: 0, capital: 0, materielPro: ['smartphone'],
+    experience: 'aucune', aisanceVente: 2, risque: 'faible', formatPref: 'les_deux' };
+  function completerDefauts(A) { Object.keys(DEFAUTS).forEach(k => { if (!has(A[k]) || (Array.isArray(A[k]) && !A[k].length)) A[k] = Array.isArray(DEFAUTS[k]) ? DEFAUTS[k].slice() : DEFAUTS[k]; }); }
+  function visibleSteps(A, only) { return STEPS.filter(s => (!s.when || s.when(A)) && (!only || only.indexOf(s.id) >= 0 || s.id === 'bilan' || s.id === 'plan') && (only || !OB || !OB.court || ESSENTIEL.indexOf(s.id) >= 0)); }
   function startOnboarding(A, opts) {
     opts = opts || {};
     const draft = !opts.fresh && store.get('cap-draft');
     OB = { A: Object.assign({}, A || {}, draft && !A ? draft.A : {}), idx: draft && !A ? draft.idx || 0 : 0, dir: 1, returnTo: null, only: opts.only || null, intro: opts.intro || null };
     OB.welcome = !A && !opts.only && OB.idx === 0;
+    OB.court = !opts.only;
     STEPS.forEach(s => s.init && s.init(OB.A));
     renderStep();
   }
@@ -654,6 +663,7 @@
   function renderStep() {
     if (OB.welcome) { renderWelcome(); return; }
     scene(false);
+    if (OB.court) completerDefauts(OB.A);
     const vs = visibleSteps(OB.A, OB.only);
     OB.idx = Math.max(0, Math.min(OB.idx, vs.length - 1));
     const s = vs[OB.idx];
