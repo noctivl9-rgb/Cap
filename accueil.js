@@ -142,16 +142,20 @@
   }
   function view(d) {
     const { h, icon } = U(), K = window.CapKit;
-    const c = candidats(d), prio = c[0], suite = c.slice(1, 5), out = [];
+    const nutri = d.corps && window.CapJournal && window.CapJournal.blocNutrition;
+    const c = candidats(d).filter(x => !nutri || x.id !== 'repas'), prio = c[0], suite = c.slice(1, 5), out = [];
     const date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     let fl = null;
     try { fl = window.CapFlammes ? window.CapFlammes.calculer(entreeFlamme(d)) : null; } catch (e) { fl = null; }
     const prenom = (d.p.prenom || '').trim();
-    out.push(h('header', { class: 'td-head' }, h('div', { class: 'td-head-l' }, h('p', { class: 'td-date' }, date), h('h1', { class: 'td-titre' }, prenom ? 'Bonjour ' + prenom : 'Aujourd’hui')),
-      h('div', { class: 'pc-acts' },
-        fl ? h('button', { class: 'td-flamme' + (fl.aujourdhui === 'actif' ? ' allumee' : ''), type: 'button', 'aria-label': 'Flamme de régularité : ' + fl.serie + ' jour' + (fl.serie > 1 ? 's' : '') + (fl.aujourdhui === 'actif' ? ', aujourd’hui compté' : ', aujourd’hui pas encore compté'), onclick: () => feuilleFlamme(fl) }, h('span', { class: 'td-flamme-i', html: flammeSVG(fl.serie) }), h('b', { class: 'num' }, String(fl.serie))) : null,
-        h('button', { class: 'round press pc-coach', type: 'button', 'aria-label': 'Ouvrir le coach', onclick: () => (window.CapCoach ? window.CapCoach.ouvrir(d) : window.CapJournal.coach(d)) }, icon('chat')))));
-    if (K) { const a = anneauxJour(d); if (a) out.push(a); }
+    const boutonFlamme = fl ? h('button', { class: 'td-flamme' + (fl.aujourdhui === 'actif' ? ' allumee' : ''), type: 'button', 'aria-label': 'Flamme de régularité : ' + fl.serie + ' jour' + (fl.serie > 1 ? 's' : '') + (fl.aujourdhui === 'actif' ? ', aujourd’hui compté' : ', aujourd’hui pas encore compté'), onclick: () => feuilleFlamme(fl) }, h('span', { class: 'td-flamme-i', html: flammeSVG(fl.serie) }), h('b', { class: 'num' }, String(fl.serie))) : null;
+    const boutonCoach = h('button', { class: 'round press pc-coach', type: 'button', 'aria-label': 'Ouvrir le coach', onclick: () => (window.CapCoach ? window.CapCoach.ouvrir(d) : window.CapJournal.coach(d)) }, icon('chat'));
+    // Module Corps actif : Aujourd'hui en style Cal AI (calories, macros, eau, repas), puis les priorités des autres modules
+    if (nutri) out.push(window.CapJournal.enTeteNutrition(d, [boutonFlamme, h('button', { class: 'round press', type: 'button', 'aria-label': 'Ajouter', onclick: () => U().menuCentral(d) }, icon('plus')), boutonCoach]));
+    else out.push(h('header', { class: 'td-head' }, h('div', { class: 'td-head-l' }, h('p', { class: 'td-date' }, date), h('h1', { class: 'td-titre' }, prenom ? 'Bonjour ' + prenom : 'Aujourd’hui')),
+      h('div', { class: 'pc-acts' }, boutonFlamme, boutonCoach)));
+    if (nutri) window.CapJournal.blocNutrition(d).forEach(x => { if (x) out.push(x); });
+    else if (K) { const a = anneauxJour(d); if (a) out.push(a); }
     if (prio) {
       const phrase1 = prio.texte ? (prio.texte.match(/^.+?[.!?](?=\s|$)/) || [prio.texte])[0] : '';
       const ct = prio.court || (prio.texte && prio.texte.length <= 70 ? prio.texte : phrase1 && phrase1.length <= 80 ? phrase1 : null), court = !!ct;

@@ -39,8 +39,7 @@
   const estFavori = al => (S().prefs.favoris || []).indexOf(cle(al)) >= 0;
   async function basculerFavori(al) { const f = (S().prefs.favoris || []).slice(); const i = f.indexOf(cle(al)); if (i >= 0) f.splice(i, 1); else f.push(cle(al)); await U.savePrefs({ favoris: f }); }
   function budget(d, dt) {
-    if (!d.phys || !d.phys.ok) return null;
-    return E.budgetJour({ phys: d.phys, perso: d.p.objectifsPerso, prefs: S().prefs, journal: journal(dt), veille: journal(shift(dt, -1)) });
+    return E.budgetJour({ phys: physOk(d), perso: objectifsJour(d), prefs: S().prefs, journal: journal(dt), veille: journal(shift(dt, -1)) });
   }
 
   // ================================================================ Petits composants
@@ -72,7 +71,162 @@
     return i;
   }
 
-  // ================================================================ Accueil
+  // ================================================================ Accueil nutrition
+  // Mise en page : titre, carte calories + macros, carte eau (10 verres), journal en fil chronologique.
+  const DEFAUT_OBJ = { kcal: 1850, p: 150, c: 200, f: 50 };
+  const EAU_VERRE = 250, EAU_VERRES = 10, EAU_OBJ = EAU_VERRE * EAU_VERRES;
+  const DATE_OBJ = '2027-01-31', POIDS_OBJ = 64;
+  const COUL = { p: '#6D4AFF', c: '#0EA5A4', f: '#F59E0B', eau: '#3B9EFF' };
+  const HEURE_DEF = { petitdej: '08:00', dejeuner: '12:30', collation: '16:30', diner: '20:00' };
+  const SVG = {
+    petitdej: '<path d="M4 9h12v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3v3M12 3v3"/>',
+    dejeuner: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3.5"/><path d="M2.5 4v5.5M2.5 9.5v10.5M21.5 4c-1.5 1-2 3-2 5.5h2V20"/>',
+    collation: '<path d="M12 7c-1-2.5-3-3-4.5-3 0 2 1 3.5 4.5 3z"/><path d="M12 7c-2.2-1.4-6.5-1-7 3.5-.5 5 2.6 9.5 5 9.5 1 0 1.3-.5 2-.5s1 .5 2 .5c2.4 0 5.5-4.5 5-9.5C18.5 6 14.2 5.6 12 7z"/>',
+    diner: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
+    code: '<path d="M4 6v12M7 6v12M10.5 6v12M13 6v12M16.5 6v12M20 6v12" stroke-width="1.6"/>',
+    etiquette: '<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8 7.5h8M8 11h8M8 14.5h5"/>',
+    galerie: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8 8"/>',
+    verre: '<path class="v-eau" d="M7.2 10.5h9.6l-.95 9.2a1.6 1.6 0 0 1-1.6 1.4H9.75a1.6 1.6 0 0 1-1.6-1.4z"/><path class="v-tour" d="M5.6 3.5h12.8l-1.75 16.4a1.8 1.8 0 0 1-1.8 1.6H9.15a1.8 1.8 0 0 1-1.8-1.6z"/>'
+  };
+  const ico = (n, cls) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i' + (cls ? ' ' + cls : '')); s.setAttribute('aria-hidden', 'true'); s.innerHTML = SVG[n] || ''; return s; };
+  const objectifsJour = d => {
+    const o = (d.p && d.p.objectifsPerso) || DEFAUT_OBJ;
+    return E.validerObjectifsPerso(o, d.phys && d.phys.ok ? d.phys : null).ok ? o : DEFAUT_OBJ;
+  };
+  const physOk = d => (d.phys && d.phys.ok ? d.phys : null);
+  const litres = ml => (ml / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+  // Compteur qui monte depuis sa dernière valeur (depuis 0 à la première ouverture)
+  const compteur = (cle, val, fmt) => { if (U.derniers[cle] === undefined && !U.reduced()) U.derniers[cle] = 0; return U.nombre(cle, val, fmt); };
+  // Barre qui se remplit depuis sa dernière valeur
+  function barre(cle, ratio, cls) {
+    const v = Math.max(0, Math.min(1, ratio || 0)), k = 'bar-' + cle;
+    const prev = U.derniers[k]; U.derniers[k] = v;
+    const i = h('i', { style: 'width:' + ((prev === undefined || U.reduced() ? v : prev) * 100).toFixed(1) + '%' });
+    if (prev !== v && !U.reduced()) requestAnimationFrame(() => requestAnimationFrame(() => { i.style.width = (v * 100).toFixed(1) + '%'; }));
+    return h('div', { class: 'nb-bar' + (cls ? ' ' + cls : ''), role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(Math.round(v * 100)) }, i);
+  }
+
+  // Aujourd'hui, style Cal AI (appelé par accueil.js) : en-tête, semaine, calories et macros, eau, repas du jour
+  J.enTeteNutrition = (d, droite) => {
+    const t = today();
+    if (jour > t) jour = t;
+    const titre = jour === t ? 'Aujourd’hui' : jour === shift(t, -1) ? 'Hier' : longDate(jour).replace(/^./, c => c.toUpperCase());
+    return h('header', { class: 'nb-tete' },
+      h('div', { style: 'min-width:0' }, h('h1', null, h('button', { class: 'nb-titre', type: 'button', 'aria-label': titre + ', changer de jour', onclick: () => calendrier() }, titre)), h('p', null, sousTitre(d))),
+      droite ? h('div', { class: 'nb-tete-d' }, droite) : null);
+  };
+  J.blocNutrition = d => {
+    const out = [], t = today();
+    if (jour > t) jour = t;
+    out.push(semaine(d));
+      if (jour !== t) out.push(h('div', { class: 'nb-note' }, h('span', null, 'Tu modifies le journal du ' + longDate(jour) + '.'), h('button', { class: 'link', type: 'button', onclick: () => { jour = t; U.refresh(); } }, 'Revenir')));
+      if (!physOk(d) && !(d.p && d.p.objectifsPerso)) out.push(h('div', { class: 'nb-note' }, h('span', null, 'Objectifs par défaut : 1 850 kcal, 150 g de protéines.'), h('button', { class: 'link', type: 'button', onclick: () => U.startOnboarding(Object.assign({}, S0.profil), { only: U.missingSteps(), fresh: true }) }, 'Compléter')));
+    const b = budget(d, jour), j = journal(jour);
+    out.push(carteKcal(d, b), carteVerres(j), filJournal(d, j));
+    return out;
+  };
+  // « 66,2 kg → 64 kg · J-56 » : poids réel (dernière pesée ou profil), objectif au 31 janvier 2027
+  function sousTitre(d) {
+    const p = d.p || {}, kg = poidsActuel();
+    const cible = p.objectif && p.objectif !== 'maintenir' && p.cible ? p.cible : POIDS_OBJ;
+    const jRest = Math.ceil((new Date(DATE_OBJ + 'T12:00') - new Date(today() + 'T12:00')) / 864e5);
+    return (kg ? fr(kg, 1) + ' kg' : 'Poids ?') + ' → ' + fr(cible, Number.isInteger(cible) ? 0 : 1) + ' kg' + (jRest >= 0 ? ' · J-' + jRest : '');
+  }
+  // Style Cal AI : grande carte calories avec anneau, puis une carte par macro avec son anneau
+  function carteKcal(d, b) {
+    const reste = b.restant, t = b.totaux, m = b.macros, simple = !!(S().profil || {}).modeSimple;
+    // Anneaux : à la première ouverture ils se remplissent depuis zéro
+    if (!U.reduced()) ['kcal-' + jour, 'mac-p' + jour, 'mac-c' + jour, 'mac-f' + jour].forEach(k => { if (U.derniers['ring-' + k] === undefined) U.derniers['ring-' + k] = 0; });
+    const kcal = h('section', { class: 'nb-carte ca-kcal' },
+      h('div', { style: 'min-width:0' }, h('b', { class: 'nb-gros' }, compteur('kcal-reste-' + jour, Math.abs(reste), v => fr(Math.round(v)))), h('span', { class: 'nb-leg' }, reste >= 0 ? 'Calories restantes' : 'Calories en trop'), h('span', { class: 'ca-sous' }, fr(b.mange) + ' / ' + fr(b.total) + ' kcal')),
+      h('span', { class: 'ca-anneau' }, ring(b.total ? b.mange / b.total : 0, 104, 9, reste < 0 ? 'var(--bad)' : 'var(--nb-noir)', Math.round(b.mange / (b.total || 1) * 100) + ' % de l’objectif', 'kcal-' + jour), h('span', { class: 'ca-centre' }, icon('flame'))));
+    const mac = (k, lbl, have, goal, ic) => {
+      const r = Math.round(goal - have);
+      return h('div', { class: 'nb-carte ca-mac' },
+        h('b', { class: 'ca-mac-v' }, compteur('mac-' + k + jour, Math.abs(r), v => fr(Math.round(v)) + ' g')),
+        h('span', { class: 'ca-mac-l' }, lbl + (r >= 0 ? ' restants' : ' en trop')),
+        h('span', { class: 'ca-anneau petit' }, ring(goal ? have / goal : 0, 62, 6, COUL[k], Math.round(have) + ' g sur ' + goal + ' g', 'mac-' + k + jour), h('span', { class: 'ca-centre', style: 'color:' + COUL[k] }, icon(ic))));
+    };
+    return h('div', { class: 'ca-bloc' }, kcal,
+      h('div', { class: 'ca-macs' + (simple ? ' simple' : '') }, mac('p', 'Protéines', t.p, m.prot, 'dumbbell'), simple ? null : mac('c', 'Glucides', t.c, m.glu, 'bolt'), simple ? null : mac('f', 'Lipides', t.f, m.lip, 'drop')));
+  }
+  // Bande des 7 derniers jours : cercle pointillé = rien de noté, anneau = part de l'objectif
+  function semaine(d) {
+    const t = today(), fin = jour < shift(t, -6) ? shift(jour, 3) : t, jours = [];
+    for (let i = 6; i >= 0; i--) jours.push(shift(fin, -i));
+    const cible = E.cibleJour(physOk(d), objectifsJour(d)).kcal;
+    return h('div', { class: 'ca-semaine', role: 'group', 'aria-label': 'Choisir un jour' }, jours.map(id => {
+      const dt = new Date(id + 'T12:00'), jj = S().journaux[id], kc = jj && (jj.items || []).length ? E.totaux(jj.items).k : null;
+      return h('button', { class: 'ca-jour press' + (id === jour ? ' on' : ''), type: 'button', disabled: id > t, 'aria-pressed': String(id === jour), 'aria-label': longDate(id) + (kc === null ? ', rien de noté' : ', ' + kc + ' kcal'), onclick: () => { jour = id; U.refresh(); } },
+        h('small', null, dt.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '').slice(0, 3)),
+        h('span', { class: 'ca-jour-r' + (kc === null ? ' vide' : '') }, kc === null ? null : ring(cible ? kc / cible : 1, 36, 3, kc > cible * 1.05 ? 'var(--bad)' : 'var(--nb-noir)'), h('b', null, String(dt.getDate()))));
+    }));
+  }
+  function carteVerres(j) {
+    const ml = j.eauMl, plein = Math.min(EAU_VERRES, Math.floor(ml / EAU_VERRE));
+    const setE = async v => { const jj = journal(jour); const avant = jj.eauMl; jj.eauMl = Math.max(0, v); try { await saveJournal(jour, jj); if (avant < EAU_OBJ && jj.eauMl >= EAU_OBJ && window.CapSon) window.CapSon.jouer('objectif'); } catch (e) { U.toast('Échec, réessaie'); } };
+    const verres = [];
+    for (let i = 0; i < EAU_VERRES; i++) {
+      const on = i < plein;
+      verres.push(h('button', { type: 'button', class: 'nb-verre press' + (on ? ' on' : ''), style: '--i:' + i, 'aria-pressed': String(on), 'aria-label': 'Verre ' + (i + 1) + ' sur ' + EAU_VERRES,
+        onclick: () => setE(on && i === plein - 1 ? i * EAU_VERRE : (i + 1) * EAU_VERRE) }, ico('verre')));
+    }
+    return h('section', { class: 'nb-carte nb-eau' },
+      h('div', { class: 'nb-eau-h' },
+        h('span', { class: 'nb-eau-i' }, icon('drop')), h('b', null, 'Eau'),
+        h('span', { class: 'nb-eau-t' }, compteur('eau-' + jour, ml, v => litres(Math.round(v / 10) * 10)), ' / ' + litres(EAU_OBJ) + ' L'),
+        h('button', { class: 'nb-plus press', type: 'button', 'aria-label': 'Ajouter un verre de 25 cl', onclick: () => setE(ml + EAU_VERRE) }, icon('plus'))),
+      h('div', { class: 'nb-verres', role: 'group', 'aria-label': 'Verres de 25 cl' }, verres));
+  }
+  function filJournal(d, j) {
+    const t = today(), O = E.ORDRE_CRENEAUX;
+    const pleins = O.filter(sl => j.items.some(it => it.slot === sl));
+    let prochain = null;
+    if (jour === t) {
+      const start = pleins.length ? Math.max.apply(null, pleins.map(s => O.indexOf(s))) + 1 : O.indexOf(E.creneauParHeure(new Date()));
+      prochain = O[start] || null;
+    }
+    const cartes = [];
+    O.forEach(sl => {
+      const items = j.items.filter(it => it.slot === sl);
+      if (items.length) cartes.push(carteRepas(sl, items, cartes.length));
+      else if (sl === prochain) cartes.push(repasPrevu(sl, cartes.length));
+    });
+    const tot = E.totaux(j.items).k;
+    return h('section', { class: 'nb-journal' },
+      h('div', { class: 'nb-sec-h' }, h('h2', null, jour === t ? 'Repas du jour' : 'Repas'), pleins.length ? h('span', null, pleins.length + ' repas · ' + fr(tot) + ' kcal') : null),
+      cartes.length ? h('div', { class: 'ca-repas-l' }, cartes) : h('div', { class: 'nb-carte ca-vide' }, h('b', null, 'Rien de noté'), h('span', null, 'Touche le bouton scan pour ajouter ton premier repas.')));
+  }
+  const heureDe = (sl, items) => { const ts = items.map(x => x.ts).filter(Boolean).sort()[0]; return ts ? new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : HEURE_DEF[sl]; };
+  function carteRepas(sl, items, i) {
+    const tt = E.totaux(items), img = (items.find(x => x.img) || {}).img;
+    const mac = (k, ic, v) => h('span', { class: 'ca-m' }, h('span', { style: 'color:' + COUL[k] }, icon(ic)), fr(v) + ' g');
+    return h('button', { class: 'nb-carte ca-repas press', type: 'button', style: '--i:' + i, onclick: () => detailRepas(sl, items) },
+      h('span', { class: 'ca-vignette' + (img ? ' photo' : '') }, img ? h('img', { src: img, alt: '' }) : ico(sl)),
+      h('span', { class: 'ca-repas-c' },
+        h('span', { class: 'ca-repas-t' }, h('b', null, E.CRENEAUX[sl]), h('time', null, heureDe(sl, items))),
+        h('span', { class: 'ca-repas-a' }, items.map(x => x.n).join(', ')),
+        h('span', { class: 'ca-repas-k' }, icon('flame'), h('b', null, fr(tt.k)), ' kcal'),
+        h('span', { class: 'ca-repas-m' }, mac('p', 'dumbbell', tt.p), mac('c', 'bolt', tt.c), mac('f', 'drop', tt.f))));
+  }
+  function repasPrevu(sl, i) {
+    return h('div', { class: 'ca-repas prevu', style: '--i:' + i },
+      h('span', { class: 'ca-vignette' }, ico(sl)),
+      h('span', { class: 'ca-repas-c' }, h('span', { class: 'ca-repas-t' }, h('b', null, E.CRENEAUX[sl]), h('time', null, HEURE_DEF[sl])), h('span', { class: 'ca-repas-a' }, 'Prévu')),
+      h('button', { class: 'nb-ajout press', type: 'button', onclick: () => ajouterAliment(sl) }, icon('plus'), 'Ajouter'));
+  }
+  function detailRepas(sl, items) {
+    let close;
+    const tt = E.totaux(items);
+    close = U.sheet(E.CRENEAUX[sl], [
+      h('p', { class: 'muted sub' }, fr(tt.k) + ' kcal · P ' + fr(tt.p, 1) + ' g · G ' + fr(tt.c, 1) + ' g · L ' + fr(tt.f, 1) + ' g'),
+      h('div', { class: 'panel flush' }, items.map(it => h('button', { class: 'cell', type: 'button', onclick: () => { close(); setTimeout(() => modifierEntree(it), 60); } },
+        h('span', { class: 'lbl' }, it.n, h('small', null, (it.q ? (it.unit === 'portion' ? fr(it.q, 1) + ' portion · ' : fr(it.q) + ' g · ') : '') + 'P ' + fr(it.p) + ' · G ' + fr(it.c) + ' · L ' + fr(it.f) + (it.src === 'scan' ? ' · estimé par photo' : ''))),
+        h('span', { class: 'val num', style: 'color:var(--ink);font-weight:600' }, fr(it.k)), icon('chev', 'chev')))),
+      h('button', { class: 'btn secondary', type: 'button', onclick: () => { close(); setTimeout(() => ajouterAliment(sl), 60); } }, icon('plus'), 'Ajouter un aliment')], { focus: false });
+  }
+
+  // ================================================================ Journal détaillé (Corps › Journal)
   J.viewJournal = d => {
     const out = [], t = today();
     if (jour > t) jour = t;
@@ -87,7 +241,7 @@
       else {
         const b = budget(d, jour), j = journal(jour);
         out.push(resumeJour(d, b));
-        out.push(h('div', { class: 'jr-acts' }, h('button', { class: 'btn jr-repas', type: 'button', onclick: () => ajouterAliment() }, icon('plus'), 'Ajouter un repas'), AI.photoDispo() ? h('button', { class: 'btn secondary', type: 'button', 'aria-label': 'Scanner un plat', onclick: () => scanner() }, icon('camera')) : null));
+        out.push(h('div', { class: 'jr-acts' }, h('button', { class: 'btn jr-repas', type: 'button', onclick: () => ajouterAliment() }, icon('plus'), 'Ajouter un repas'), AI.photoDispo() ? h('button', { class: 'btn secondary', type: 'button', 'aria-label': 'Scanner un plat', onclick: () => J.ecranScan(U.derive()) }, icon('camera')) : null));
         out.push(listeRepas(d, j));
         out.push(h('section', { class: 'jr-autres', 'aria-label': 'Eau et activité' }, ligneEau(j), ligneActivite(d, j)));
       }
@@ -206,7 +360,7 @@
     let ti = 0;
     const tile = (ic, t, s, fn, dis) => h('button', { class: 'tile press', type: 'button', disabled: !!dis, onclick: fn, style: 'animation-delay:' + (ti++ * 35) + 'ms' }, h('span', { class: 'tile-i' }, icon(ic)), h('b', null, t), s ? h('small', null, s) : null);
     close = U.sheet('Ajouter', [h('div', { class: 'tiles' },
-      tile('camera', 'Scanner un repas', photo ? 'Photo analysée par l’IA' : 'Indisponible ici', go(() => scanner())),
+      tile('camera', 'Scanner', 'Photo, code-barres, étiquette', go(() => J.ecranScan(d))),
       tile('search', 'Rechercher', 'Base d’aliments, favoris', go(() => ajouterAliment())),
       tile('edit', 'Ajout rapide', 'Calories et macros', go(() => ajoutRapide())),
       tile('drop', 'Eau', '+250 ml', go(async () => { const j = journal(jour); j.eauMl += 250; try { await saveJournal(jour, j); U.toast('+250 ml'); } catch (e) { U.toast('Échec, réessaie'); } })),
@@ -255,42 +409,8 @@
     [['fiber_100g', 'fib'], ['sugars_100g', 'sug'], ['salt_100g', 'sel']].forEach(([a, b]) => { if (v(a) !== null) al[b] = Math.round(v(a) * 10) / 10; });
     return { al };
   }
-  function codeBarres(slot) {
-    const inp = h('input', { id: 'cb-code', inputmode: 'numeric', autocomplete: 'off', maxlength: '14', placeholder: '13 chiffres sous le code-barres' });
-    const out = h('div', { class: 'cb-out', 'aria-live': 'polite' });
-    const go = h('button', { class: 'btn', type: 'button' }, 'Rechercher');
-    let close;
-    const chercher = async code => {
-      code = String(code || '').replace(/\D/g, '');
-      if (!/^\d{8}$|^\d{12,14}$/.test(code)) { out.textContent = 'Un code-barres compte 8, 12, 13 ou 14 chiffres.'; return; }
-      if (navigator.onLine === false) { out.textContent = 'Pas de connexion : la recherche par code-barres a besoin d’internet. Cherche l’aliment par son nom ou crée-le.'; return; }
-      go.disabled = true; out.textContent = 'Recherche dans Open Food Facts…';
-      const ctl = new AbortController(), minuteur = setTimeout(() => ctl.abort(), 12000);
-      try {
-        const r = await fetch('https://world.openfoodfacts.org/api/v2/product/' + code + '?fields=product_name,brands,nutriments,serving_quantity', { signal: ctl.signal, headers: { Accept: 'application/json' } });
-        if (r.status === 429) { out.textContent = 'Trop de recherches d’un coup. Réessaie dans une minute.'; return; }
-        if (r.status !== 404 && !r.ok) throw new Error('http ' + r.status);
-        const x = r.status === 404 ? { erreur: 'introuvable' } : lireOFF(code, await r.json());
-        if (x.erreur === 'introuvable') { out.textContent = 'Produit introuvable dans Open Food Facts. Crée-le avec les valeurs de l’étiquette.'; return; }
-        if (x.erreur === 'incomplet') { out.textContent = (x.nom ? '« ' + x.nom + ' » : ' : '') + 'valeurs nutritionnelles incomplètes dans Open Food Facts. Crée l’aliment avec les valeurs de l’étiquette.'; return; }
-        close(); detailAliment(x.al, { slot });
-      } catch (e) {
-        out.textContent = e.name === 'AbortError' ? 'Open Food Facts ne répond pas (délai dépassé). Réessaie, ou cherche l’aliment par son nom.' : (window.claude ? 'La recherche par code-barres n’est pas disponible dans l’appli Claude (accès réseau limité). Elle fonctionne dans la version web de Cap.' : 'Open Food Facts est injoignable pour le moment. Réessaie plus tard ou cherche l’aliment par son nom.');
-      } finally { clearTimeout(minuteur); go.disabled = false; }
-    };
-    go.addEventListener('click', () => chercher(inp.value));
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') chercher(inp.value); });
-    // Lecture depuis une photo seulement si le navigateur le permet (BarcodeDetector) ; jamais simulée
-    let photo = null;
-    if ('BarcodeDetector' in window) {
-      const f = h('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'sr', id: 'cb-photo' });
-      f.addEventListener('change', async () => { const file = f.files && f.files[0]; if (!file) return; try { const bmp = await createImageBitmap(file); const r = await new window.BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] }).detect(bmp); if (r[0]) { inp.value = r[0].rawValue; chercher(r[0].rawValue); } else out.textContent = 'Aucun code-barres lisible sur la photo. Tape les chiffres.'; } catch (e) { out.textContent = 'Lecture impossible. Tape les chiffres.'; } });
-      photo = h('label', { class: 'btn secondary', for: 'cb-photo', role: 'button', tabindex: '0' }, 'Photographier le code-barres', f);
-    }
-    close = U.sheet('Code-barres', [h('label', { class: 'field', for: 'cb-code' }, 'Numéro du code-barres', inp), go, photo, out,
-      h('p', { class: 'foot muted' }, 'Seul le numéro est envoyé à Open Food Facts, base collaborative libre (licence ODbL). Les valeurs viennent de contributeurs : vérifie-les sur l’étiquette.' + (photo ? '' : ' Ce navigateur ne sait pas lire un code-barres en photo : tape les chiffres.'))], { focus: false });
-    setTimeout(() => inp.focus(), 50);
-  }
+  // Code-barres : écran scan en direct (caméra, ou numéro tapé)
+  function codeBarres(slot) { return J.ecranScan(U.derive(), 'code', slot); }
   J.lireOFF = lireOFF;
   const CUISABLE = ['Viandes', 'Poissons', 'Œufs', 'Légumes', 'Féculents', 'Végétal', 'Légumineuses', 'Mes aliments'];
   function detailAliment(al, o) {
@@ -429,102 +549,367 @@
     draw();
   }
 
-  // ================================================================ Scan photo
-  function scanner(slot) {
-    if (!AI.photoDispo()) {
-      let close;
-      close = U.sheet('Scanner un repas', [h('div', { class: 'note' }, 'L’analyse photo n’est pas disponible dans cette vue. Elle utilise Claude et fonctionne quand Cap est ouvert dans l’appli Claude, connecté.'),
-        h('button', { class: 'btn', type: 'button', onclick: () => { close(); ajouterAliment(slot); } }, 'Rechercher un aliment'), h('button', { class: 'btn secondary', type: 'button', onclick: () => { close(); ajoutRapide(slot); } }, 'Ajout rapide')]);
-      return;
-    }
-    const body = h('div', { style: 'display:flex;flex-direction:column;gap:16px' });
-    const st = { blob: null, apercu: null, rows: [], remarque: '', notes: [], slot: slot || E.creneauParHeure(new Date()), ctl: null };
-    let close;
-    const fileBtn = (label, capture, cls) => {
-      const inp = h('input', { type: 'file', accept: 'image/*', capture: capture ? 'environment' : null, class: 'sr', id: 'scan-' + (capture ? 'cam' : 'lib') });
-      inp.addEventListener('change', async () => { const f = inp.files && inp.files[0]; if (!f) return; try { const r = await AI.preparer(f); st.blob = r.blob; st.apercu = r.apercu; etapeApercu(); } catch (e) { U.toast('Photo illisible, essaie une autre.'); } });
-      return h('label', { class: 'btn ' + (cls || ''), for: inp.id, role: 'button', tabindex: '0', onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } } }, icon('camera'), label, inp);
+  // ================================================================ Écran scan (Photo, Code-barres, Étiquette)
+  // Photo : analyse IA (CapAI). Code-barres : Open Food Facts. Étiquette : valeurs pour 100 g recopiées.
+  // Le panneau résultat monte du bas ; les quantités +/− recalculent tout ; « Modifier » remplace l'estimation.
+  async function produitOFF(code, signal) {
+    const err = (c, nom) => Object.assign(new Error(c), { code: c, nom });
+    if (navigator.onLine === false) throw err('horsligne');
+    let r;
+    try { r = await fetch('https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(code) + '?fields=product_name,product_name_fr,brands,nutriments,serving_quantity,nutriscore_grade,nova_group,additives_tags,labels_tags', { signal, headers: { Accept: 'application/json' } }); }
+    catch (e) { if (e && e.name === 'AbortError') throw e; throw err(window.claude ? 'claude' : 'off'); }
+    if (r.status === 429) throw err('trop');
+    if (r.status === 404) throw err('introuvable');
+    if (!r.ok) throw err('off');
+    const data = await r.json();
+    if (data && data.product && data.product.product_name_fr) data.product.product_name = data.product.product_name_fr;
+    const x = lireOFF(code, data); // même lecture que la recherche par numéro (fibres, sucres, sel, portion)
+    if (x.erreur) throw err(x.erreur, x.nom);
+    const al = x.al;
+    return { nom: al.n, par100: al, grammes: al.portion > 0 && al.portion <= 1000 ? al.portion : 100, cuisson: 'aucune', confiance: 'haute', code, qualite: qualite(data.product) };
+  }
+  // Note qualité Cap sur 100, calculée avec Open Food Facts (même principe public que les applis de notation) :
+  // 60 points pour la qualité nutritionnelle (Nutri-Score), 30 pour les additifs, 10 pour le bio.
+  const NOM_ADDITIF = { e100: 'curcumine', e120: 'carmin', e150d: 'caramel au sulfite d’ammonium', e160a: 'bêta-carotène', e170: 'carbonate de calcium', e202: 'sorbate de potassium', e211: 'benzoate de sodium', e250: 'nitrite de sodium', e252: 'nitrate de potassium', e260: 'acide acétique', e270: 'acide lactique', e300: 'acide ascorbique', e322: 'lécithines', e330: 'acide citrique', e331: 'citrates de sodium', e338: 'acide phosphorique', e407: 'carraghénanes', e410: 'farine de caroube', e412: 'gomme de guar', e415: 'gomme xanthane', e422: 'glycérol', e440: 'pectines', e450: 'diphosphates', e471: 'mono- et diglycérides', e500: 'carbonates de sodium', e621: 'glutamate monosodique', e950: 'acésulfame K', e951: 'aspartame', e955: 'sucralose', e960: 'glycosides de stéviol' };
+  const POINTS_NUTRI = { a: 60, b: 45, c: 30, d: 15, e: 0 };
+  const NOVA = { 1: 'Brut ou peu transformé', 2: 'Ingrédient culinaire', 3: 'Transformé', 4: 'Ultra-transformé' };
+  function qualite(p) {
+    const g = String(p.nutriscore_grade || '').toLowerCase();
+    const additifs = (p.additives_tags || []).map(t => String(t).replace(/^[a-z]{2}:/, '').toLowerCase()).filter((t, i, a) => /^e\d/.test(t) && a.indexOf(t) === i)
+      .map(t => ({ code: t.toUpperCase(), nom: NOM_ADDITIF[t] || NOM_ADDITIF[t.replace(/[a-z]+$/, '')] || null }));
+    const bio = (p.labels_tags || []).some(t => /(^|:)(organic|bio|eu-organic|ab-agriculture-biologique)$/.test(String(t)));
+    const nova = [1, 2, 3, 4].indexOf(Number(p.nova_group)) >= 0 ? Number(p.nova_group) : null;
+    if (!(g in POINTS_NUTRI)) return { score: null, nutri: null, nova, additifs, bio };
+    const score = POINTS_NUTRI[g] + Math.max(0, 30 - additifs.length * 8) + (bio ? 10 : 0);
+    return { score, nutri: g.toUpperCase(), nova, additifs, bio };
+  }
+  const avisQualite = sc => (sc >= 75 ? ['Excellent', '#2FB45A'] : sc >= 50 ? ['Bon', '#8CC63F'] : sc >= 25 ? ['Médiocre', '#F59E0B'] : ['Mauvais', '#EF4444']);
+  function carteQualite(q) {
+    const lignes = [
+      ['Nutri-Score', q.nutri || 'Inconnu'],
+      [q.nova ? 'Transformation · NOVA ' + q.nova : 'Transformation', q.nova ? NOVA[q.nova] : 'Inconnue'],
+      ['Additifs', q.additifs.length ? String(q.additifs.length) : 'Aucun'],
+      ['Bio', q.bio ? 'Oui' : 'Non']
+    ];
+    const tete = q.score === null
+      ? h('div', { class: 'sc-q-h' }, h('div', null, h('b', { class: 'sc-q-n' }, '–'), h('small', null, 'Pas assez d’informations pour noter ce produit')))
+      : (() => { const [avis, coul] = avisQualite(q.score); return h('div', { class: 'sc-q-h' },
+          h('div', null, h('b', { class: 'sc-q-n' }, String(q.score), h('small', null, '/100')), h('span', { class: 'sc-q-avis' }, h('i', { style: 'background:' + coul }), avis)),
+          h('div', { class: 'sc-q-bar' }, h('i', { style: 'width:' + q.score + '%' }))); })();
+    return h('div', { class: 'sc-qualite' }, tete,
+      h('div', { class: 'sc-q-l' }, lignes.map(([a, b]) => h('div', null, h('span', null, a), h('b', null, b)))),
+      q.additifs.length ? h('p', { class: 'sc-q-add' }, q.additifs.map(a => a.code + (a.nom ? ' ' + a.nom : '')).join(' · ')) : null,
+      h('p', { class: 'sc-q-src' }, 'Note Cap calculée avec Open Food Facts : 60 % Nutri-Score, 30 % additifs, 10 % bio.'));
+  }
+  const MSG_OFF = {
+    introuvable: 'Produit introuvable dans Open Food Facts. Essaie l’onglet Étiquette.',
+    incomplet: 'Valeurs nutritionnelles incomplètes dans Open Food Facts. Essaie l’onglet Étiquette.',
+    trop: 'Trop de recherches d’un coup. Réessaie dans une minute.',
+    horsligne: 'Pas de connexion : la recherche de produit a besoin d’internet.',
+    claude: 'La recherche de produit n’est pas disponible dans l’appli Claude. Ouvre Cap dans ton navigateur.',
+    delai: 'Open Food Facts ne répond pas (délai dépassé). Réessaie.',
+    off: 'Open Food Facts ne répond pas. Réessaie dans un instant.'
+  };
+  const msgOFF = e => (e && e.code === 'incomplet' && e.nom ? '« ' + e.nom + ' » : ' : '') + (MSG_OFF[e && e.code] || MSG_OFF.off);
+  const pasDe = g => (g >= 200 ? 25 : g >= 40 ? 10 : 5);
+
+  // Miniature carrée 128 px du plat (affichée dans le journal), JPEG léger
+  function miniature(src) {
+    return new Promise(ok => {
+      const i = new Image();
+      i.onload = () => { try { const c = document.createElement('canvas'), S2 = 128, m = Math.min(i.naturalWidth, i.naturalHeight); c.width = c.height = S2; c.getContext('2d').drawImage(i, (i.naturalWidth - m) / 2, (i.naturalHeight - m) / 2, m, m, 0, 0, S2, S2); const u = c.toDataURL('image/jpeg', 0.7); ok(u.length <= 20000 ? u : null); } catch (e) { ok(null); } };
+      i.onerror = () => ok(null); i.src = src;
+    });
+  }
+  J.ecranScan = (d, mode, slot) => {
+    if (mode === 'photo' && !AI.photoDispo()) mode = 'code';
+    const LC = window.CapLecteur;
+    const st = { mode: mode || (AI.photoDispo() ? 'photo' : 'code'), rows: [], src: null, titre: '', apercu: null, slot: slot || E.creneauParHeure(new Date()), manuel: null, ctl: null, edition: false, stream: null, camErr: null, stopBoucle: null, lire: null, gen: 0 };
+    const MODES = [['photo', 'Photo', () => icon('camera')], ['code', 'Code-barres', () => ico('code')], ['etiquette', 'Étiquette', () => ico('etiquette')]].filter(m => m[0] !== 'photo' || AI.photoDispo());
+    const zone = h('div', { class: 'sc-zone' });
+    const res = h('div', { class: 'sc-res', role: 'region', 'aria-label': 'Résultat' });
+    const video = h('video', { class: 'sc-video', playsinline: true, muted: true, autoplay: true, 'aria-hidden': 'true' });
+    const gel = h('div', { class: 'sc-gel', 'aria-hidden': 'true' });
+    const flash = h('div', { class: 'sc-flash', 'aria-hidden': 'true' });
+    const tabBtns = MODES.map(([k, t, ic]) => h('button', { class: 'press', type: 'button', role: 'tab', 'aria-selected': String(k === st.mode), onclick: () => choisir(k) }, ic(), h('span', null, t)));
+    const fermer = () => {
+      st.gen++;
+      if (st.ctl) st.ctl.abort();
+      arreterLecture(); camera(false);
+      document.removeEventListener('keydown', esc);
+      if (U.reduced()) { scr.remove(); return; }
+      scr.classList.add('closing'); setTimeout(() => scr.remove(), 380);
     };
-    const etapeChoix = () => { body.textContent = ''; U.add(body, h('p', { class: 'muted sub' }, 'Photographie ton assiette de haut, en entier, avec une bonne lumière. L’IA estime les aliments et les quantités ; tu corriges avant d’enregistrer.'), fileBtn('Prendre une photo', true), fileBtn('Choisir dans la galerie', false, 'secondary')); };
-    // Avant tout envoi : ce qui part, à qui, pourquoi, ce qui n'est pas analysé ; consentement explicite mémorisé (révocable dans Profil)
-    const etapeApercu = () => {
-      body.textContent = '';
-      const dejaOk = !!(S().prefs || {}).consentScan;
-      const sk = U.sparkle('Analyser ma photo', async () => {
-        if (!dejaOk && !coche.checked) return;
-        if (!dejaOk) { try { await U.savePrefs({ consentScan: { accepte: new Date().toISOString() } }); } catch (e) { /* le consentement vaut pour cette analyse */ } }
-        if (window.CapSon) window.CapSon.jouer('ouverture'); analyser();
-      });
-      const coche = h('input', { type: 'checkbox', id: 'scan-ok' });
-      if (!dejaOk) { sk.btn.disabled = true; coche.addEventListener('change', () => { sk.btn.disabled = !coche.checked; }); }
-      U.add(body, h('img', { src: st.apercu, alt: 'Photo du repas, avant envoi', class: 'scan-img' }),
-        h('div', { class: 'scan-info' },
+    const esc = e => { if (e.key === 'Escape') { if (scr.classList.contains('res-on')) cacherRes(); else fermer(); } };
+    const scr = h('div', { class: 'sc-scr', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Scanner' },
+      video, gel, flash,
+      h('div', { class: 'sc-top' }, h('button', { class: 'sc-x press', type: 'button', 'aria-label': 'Fermer', onclick: fermer }, icon('close')), h('b', null, 'Scanner'), h('span', { style: 'width:36px' })),
+      zone,
+      h('div', { class: 'sc-tabs', role: 'tablist', 'aria-label': 'Mode de scan' }, tabBtns),
+      h('div', { class: 'sc-voile', onclick: () => cacherRes() }), res);
+    document.body.appendChild(scr); document.addEventListener('keydown', esc);
+    const vib = ms => { try { if (navigator.vibrate) navigator.vibrate(ms || 12); } catch (e) { /* sans vibreur */ } };
+    const flasher = () => { flash.classList.remove('on'); void flash.offsetWidth; flash.classList.add('on'); };
+    const figer = src => { gel.textContent = ''; if (src) { gel.appendChild(h('img', { src, alt: '' })); scr.classList.add('fige'); } else scr.classList.remove('fige'); };
+
+    // ---------- Caméra en direct (photo et code-barres)
+    const veutCamera = () => st.mode === 'code' || (st.mode === 'photo' && AI.photoDispo());
+    async function camera(on) {
+      if (!on) { if (st.stream) { LC.fermerCamera(st.stream); st.stream = null; video.srcObject = null; } scr.classList.remove('cam-on'); return true; }
+      if (st.stream) { scr.classList.add('cam-on'); return true; }
+      try { st.stream = await LC.ouvrirCamera(video); st.camErr = null; if (!scr.isConnected) { camera(false); return false; } scr.classList.add('cam-on'); return true; }
+      catch (e) { st.camErr = e; return false; }
+    }
+    function arreterLecture() { if (st.stopBoucle) { st.stopBoucle(); st.stopBoucle = null; } }
+    async function lancerLecture() {
+      arreterLecture();
+      if (st.mode !== 'code' || !st.stream) return;
+      const g = st.gen;
+      try { if (!st.lire) st.lire = await LC.creerLecteur(); } catch (e) { return; }
+      if (g !== st.gen || st.mode !== 'code') return;
+      st.stopBoucle = LC.boucle(video, st.lire, code => { vib(20); flasher(); const v = zone.querySelector('.sc-viseur'); if (v) v.classList.add('verrou'); setTimeout(() => chercherCode(code), 380); });
+    }
+    async function choisir(k) {
+      st.gen++;
+      if (st.ctl) st.ctl.abort();
+      arreterLecture(); figer(null); st.apercu = null;
+      st.mode = k; tabBtns.forEach((b, i) => b.setAttribute('aria-selected', String(MODES[i][0] === k)));
+      cacherRes(true);
+      if (!veutCamera()) camera(false);
+      dessinerZone();
+      if (veutCamera()) { const g = st.gen; const ok = await camera(true); if (g !== st.gen) return; dessinerZone(); if (ok) lancerLecture(); }
+    }
+    // Champ fichier caché, ouvert par un <label> (galerie, ou repli sans caméra)
+    const fichier = (capture, onFile) => {
+      const inp = h('input', { type: 'file', accept: 'image/*', capture: capture ? 'environment' : null, class: 'sr', id: 'sc-' + st.mode + (capture ? '-cam' : '-lib'), tabindex: '-1' });
+      inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; inp.value = ''; if (f) onFile(f); });
+      return inp;
+    };
+    const ouvre = (inp, cls, label, ...kids) => h('label', { class: cls, for: inp.id, role: 'button', tabindex: '0', 'aria-label': label, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } } }, kids, inp);
+    const coins = () => [h('i', { class: 'c1' }), h('i', { class: 'c2' }), h('i', { class: 'c3' }), h('i', { class: 'c4' })];
+    const viseur = (contenu, cls) => h('div', { class: 'sc-viseur' + (cls ? ' ' + cls : '') }, coins(), contenu);
+    const cible = (ic, legende) => h('div', { class: 'sc-ph' }, h('span', { class: 'sc-plus' }, ic), h('small', { class: 'sc-legende' }, legende));
+    const lien = (txt, onclick) => h('button', { class: 'sc-lien press', type: 'button', onclick }, txt);
+    const pilule = (txt, onStop) => h('div', { class: 'sc-statut', role: 'status' }, h('span', { class: 'sc-spin' }), h('b', null, txt), onStop ? h('button', { class: 'press', type: 'button', onclick: onStop }, 'Arrêter') : null);
+    const camActive = () => !!st.stream;
+
+    function dessinerZone(msg) {
+      zone.textContent = '';
+      const erreurCam = st.camErr && veutCamera() ? LC.message(st.camErr) : null;
+      if (st.mode === 'photo') {
+        if (!AI.photoDispo()) {
+          U.add(zone, viseur(h('div', { class: 'sc-ph' }, h('span', { class: 'sc-plus' }, icon('camera')), h('small', { class: 'sc-legende' }, '[PHOTO DU REPAS]'), h('p', { class: 'sc-msg' }, 'Analyse photo indisponible : connecte ton compte Cap (Réglages) ou ouvre Cap dans l’appli Claude.'))),
+            lien('Rechercher un aliment', () => { fermer(); setTimeout(() => ajouterAliment(st.slot), 60); }));
+          return;
+        }
+        const lib = fichier(false, photoChoisie), secours = fichier(true, photoChoisie);
+        const declencher = async () => {
+          if (!camActive()) { secours.click(); return; }
+          vib(15); flasher();
+          const b = await LC.capturer(video); if (b) photoChoisie(b);
+        };
+        U.add(zone,
+          camActive() ? viseur(h('small', { class: 'sc-legende sc-indice' }, 'Cadre ton assiette'), 'live') : ouvre(secours, 'sc-viseur', 'Prendre une photo du repas', coins(), cible(icon('plus'), '[PHOTO DU REPAS]')),
+          msg || erreurCam ? h('p', { class: 'sc-msg', role: 'alert' }, msg || erreurCam) : null,
+          h('div', { class: 'sc-commandes' },
+            ouvre(lib, 'sc-galerie press', 'Choisir dans la galerie', ico('galerie')),
+            h('button', { class: 'sc-declencheur', type: 'button', 'aria-label': 'Prendre la photo', onclick: declencher }, h('i')),
+            h('span', { style: 'width:46px' })),
+          h('p', { class: 'sc-pied' }, 'Photographie ton assiette de haut. Les quantités sont estimées : corrige-les avant d’ajouter.'));
+      } else if (st.mode === 'code') {
+        const inp = h('input', { id: 'sc-ean', inputmode: 'numeric', autocomplete: 'off', placeholder: 'Ou tape les chiffres', 'aria-label': 'Code-barres', maxlength: '14' });
+        const go = () => chercherCode(inp.value.replace(/\D/g, ''));
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+        const lib = fichier(false, codeDepuisPhoto);
+        U.add(zone,
+          camActive() ? viseur([h('span', { class: 'sc-laser' }), h('small', { class: 'sc-legende sc-indice' }, 'Vise le code-barres')], 'code live') : viseur(cible(ico('code', 'gros'), '[CODE-BARRES]'), 'code'),
+          msg || erreurCam ? h('p', { class: 'sc-msg', role: 'alert' }, msg || erreurCam) : null,
+          h('div', { class: 'sc-ean' }, inp, h('button', { class: 'press', type: 'button', onclick: go }, 'Chercher')),
+          ouvre(lib, 'sc-lien press', 'Lire le code sur une photo', 'Lire sur une photo'),
+          h('p', { class: 'sc-pied' }, 'Valeurs et note issues d’Open Food Facts : vérifie-les sur l’emballage.'));
+      } else {
+        const f = { n: '', k: null, p: null, c: null, f: null, g: 100 };
+        const nIn = h('input', { id: 'sc-en', autocomplete: 'off', placeholder: 'Ex. Skyr nature' }); nIn.addEventListener('input', () => { f.n = nIn.value; });
+        const err = h('div', { class: 'err', role: 'alert' });
+        U.add(zone, h('div', { class: 'nb-carte sc-form' },
+          h('div', { class: 'sc-form-h' }, ico('etiquette'), h('div', null, h('b', null, 'Recopie l’étiquette'), h('small', null, 'Valeurs nutritionnelles pour 100 g'))),
+          h('label', { class: 'field', for: 'sc-en' }, 'Nom', nIn),
+          h('div', { class: 'grid2' },
+            h('label', { class: 'field', for: 'sc-ek' }, 'kcal / 100 g', numInput('sc-ek', null, '', v => { f.k = v; }, 'numeric')),
+            h('label', { class: 'field', for: 'sc-ep' }, 'Protéines (g)', numInput('sc-ep', null, '0', v => { f.p = v; })),
+            h('label', { class: 'field', for: 'sc-ec' }, 'Glucides (g)', numInput('sc-ec', null, '0', v => { f.c = v; })),
+            h('label', { class: 'field', for: 'sc-ef' }, 'Lipides (g)', numInput('sc-ef', null, '0', v => { f.f = v; }))),
+          h('label', { class: 'field', for: 'sc-eg' }, 'Quantité mangée (g)', numInput('sc-eg', 100, '100', v => { f.g = v; }, 'numeric')), err,
+          h('button', { class: 'btn', type: 'button', onclick: () => {
+            if (!f.n.trim()) { err.textContent = 'Donne un nom.'; return; }
+            if (!(f.k >= 0 && f.k <= 900)) { err.textContent = 'Calories pour 100 g entre 0 et 900.'; return; }
+            const p = f.p || 0, c = f.c || 0, l = f.f || 0;
+            if (p + c + l > 100) { err.textContent = 'Protéines + glucides + lipides : 100 g maximum pour 100 g.'; return; }
+            if (!(f.g > 0 && f.g <= 3000)) { err.textContent = 'Quantité entre 1 et 3 000 g.'; return; }
+            const nom = f.n.trim().slice(0, 60);
+            montrerRes([{ nom, par100: { n: nom, k: f.k, p, c, f: l }, grammes: Math.round(f.g), cuisson: 'aucune', confiance: 'haute' }], 'etiquette', nom);
+          } }, 'Calculer')));
+      }
+    }
+    // Avant le premier envoi : ce qui part, à qui, pourquoi, ce qui n'est pas analysé ; accord explicite mémorisé
+    function accordPhoto() {
+      return new Promise(ok => {
+        const g = st.gen;
+        figer(st.apercu); zone.textContent = '';
+        const coche = h('input', { type: 'checkbox', id: 'sc-ok' });
+        const go = h('button', { class: 'btn', type: 'button', disabled: true }, 'Analyser ma photo');
+        coche.addEventListener('change', () => { go.disabled = !coche.checked; });
+        go.addEventListener('click', async () => { go.disabled = true; try { await U.savePrefs({ consentScan: { accepte: new Date().toISOString() } }); } catch (e) { /* l'accord vaut pour cette analyse */ } ok(g === st.gen); });
+        U.add(zone, h('div', { class: 'sc-accord', role: 'group', 'aria-label': 'Avant l’envoi de la photo' },
+          h('div', { class: 'sc-accord-t' },
           h('p', null, h('b', null, 'Ce qui est envoyé : '), 'cette photo, réduite, à Claude (Anthropic) via ton compte, uniquement pour estimer les aliments visibles et leurs quantités. Elle n’est pas gardée par Cap.'),
           h('p', null, h('b', null, 'Ce qui n’est pas analysé : '), 'l’huile, le beurre et les sauces cachés, le poids exact, ta santé.'),
           h('p', null, h('b', null, 'Ensuite : '), 'tu vérifies et corriges chaque aliment ; Cap recalcule les totaux ; rien n’est enregistré sans ta validation.')),
-        !dejaOk ? h('label', { class: 'scan-consent', for: 'scan-ok' }, coche, h('span', null, 'J’accepte d’envoyer cette photo à Claude pour l’analyser.')) : null,
-        sk.el, h('button', { class: 'btn secondary', type: 'button', onclick: etapeChoix }, 'Changer de photo'), h('button', { class: 'btn text', type: 'button', onclick: () => { close(); ajouterAliment(st.slot); } }, 'Plutôt saisir à la main'));
-    };
-    async function analyser() {
+          h('label', { class: 'sc-accord-c', for: 'sc-ok' }, coche, h('span', null, 'J’accepte d’envoyer cette photo à Claude pour l’analyser.')),
+          go, h('button', { class: 'sc-lien press', type: 'button', onclick: () => ok(false) }, 'Annuler')));
+      });
+    }
+    async function photoChoisie(file) {
+      try { const r = await AI.preparer(file); st.blob = r.blob; st.apercu = r.apercu; } catch (e) { dessinerZone('Photo illisible, essaie une autre.'); return; }
+      if (!(S().prefs || {}).consentScan && !(await accordPhoto())) { figer(null); st.apercu = null; dessinerZone(); return; }
+      if (window.CapSon) window.CapSon.jouer('ouverture');
+      const g = ++st.gen;
       st.ctl = new AbortController();
-      const t0 = Date.now(); const tick = h('span', null, '0 s');
-      body.textContent = '';
-      U.add(body, h('img', { src: st.apercu, alt: '', class: 'scan-img', style: 'opacity:.6' }), h('div', { class: 'note', role: 'status' }, h('b', null, 'Analyse en cours… '), tick, h('br'), 'Compte 10 à 60 secondes.'), h('button', { class: 'btn secondary', type: 'button', onclick: () => st.ctl.abort() }, 'Arrêter'));
-      const iv = setInterval(() => { tick.textContent = Math.round((Date.now() - t0) / 1000) + ' s'; }, 1000);
+      figer(st.apercu); scr.classList.add('analyse');
+      const t0 = Date.now(), b = h('b', null, 'Analyse du repas…');
+      zone.textContent = '';
+      const p = pilule('', () => st.ctl.abort()); p.replaceChild(b, p.querySelector('b'));
+      U.add(zone, viseur(null, 'live'), p);
+      const iv = setInterval(() => { b.textContent = 'Analyse du repas… ' + Math.round((Date.now() - t0) / 1000) + ' s'; }, 1000);
       try {
         const r = await AI.analyserRepas(st.blob, st.ctl.signal);
-        st.remarque = r.remarque; st.notes = r.notes;
-        st.rows = r.aliments.map(a => { const b = F.parNom(a.nom); const garder = b && ['Plats', 'Sucré', 'Boissons', 'Laitiers', 'Fruits'].indexOf(b.cat) < 0 && b.id !== 'frites'; return { nom: b ? b.n : a.nom, grammes: a.grammes, cuisson: b ? (garder ? a.cuisson : 'aucune') : a.cuisson, confiance: a.confiance, par100: b || a.par100, base: !!b, coherent: b ? true : a.coherent, corrige: false }; });
-        if (!st.rows.length) st.vide = true;
-        etapeResultat();
-      } catch (e) {
-        body.textContent = '';
-        U.add(body, h('div', { class: 'note', role: 'alert' }, navigator.onLine === false ? 'Pas de connexion : la photo n’a pas été envoyée. Ajoute ton repas à la main, ou réessaie une fois connecté.' : AI.erreur(e)), h('button', { class: 'btn', type: 'button', onclick: analyser }, 'Réessayer'), h('button', { class: 'btn secondary', type: 'button', onclick: () => { close(); ajouterAliment(st.slot); } }, 'Ajouter à la main'));
-      } finally { clearInterval(iv); }
+        if (g !== st.gen) return;
+        const rows = r.aliments.map(a => { const bb = F.parNom(a.nom); const garder = bb && ['Plats', 'Sucré', 'Boissons', 'Laitiers', 'Fruits'].indexOf(bb.cat) < 0 && bb.id !== 'frites'; return { nom: bb ? bb.n : a.nom, grammes: a.grammes, cuisson: bb ? (garder ? a.cuisson : 'aucune') : a.cuisson, confiance: a.confiance, par100: bb || a.par100 }; });
+        if (!rows.length) { figer(null); dessinerZone(r.remarque || 'Aucun aliment reconnu. Essaie une autre photo.'); return; }
+        dessinerZone();
+        vib(20);
+        montrerRes(rows, 'scan', rows.map(x => x.nom).join(', '), r.remarque);
+      } catch (e) { if (g === st.gen) { figer(null); dessinerZone(AI.erreur(e)); } }
+      finally { clearInterval(iv); scr.classList.remove('analyse'); }
     }
-    function etapeResultat() {
-      body.textContent = '';
-      const tot = h('div', { class: 'panel' });
-      const list = h('div', { style: 'display:flex;flex-direction:column;gap:10px' });
-      const save = h('button', { class: 'btn', type: 'button' }, 'Enregistrer le repas');
-      const recalc = () => {
-        const es = st.rows.map(r => E.entreeDepuisAliment(r.par100, r.grammes, r.cuisson));
-        const t = E.totaux(es);
-        tot.textContent = '';
-        U.add(tot, h('div', { class: 'hero' }, h('div', null, h('b', { class: 'num' }, fr(t.k)), h('span', null, ' kcal estimées')), h('span', { class: 'tag calc' }, 'Total calculé par Cap')), h('p', { class: 'sub' }, 'P ' + fr(t.p, 1) + ' g · G ' + fr(t.c, 1) + ' g · L ' + fr(t.f, 1) + ' g'),
-          h('p', { class: 'foot muted' }, 'Une photo ne permet pas de peser : les quantités peuvent varier de ±20 % ou plus (sauces, huile, aliments cachés). Corrige les grammes si tu les connais.'));
-        save.disabled = !st.rows.length || st.rows.some(r => !(r.grammes > 0 && r.grammes <= 3000));
+    async function codeDepuisPhoto(file) {
+      try {
+        if (!st.lire) st.lire = await LC.creerLecteur();
+        const bmp = await createImageBitmap(file);
+        const code = await st.lire(bmp, { bande: false });
+        if (!code) { dessinerZone('Aucun code-barres lu sur la photo. Rapproche-toi ou tape les chiffres.'); lancerLecture(); return; }
+        vib(20); chercherCode(code);
+      } catch (e) { dessinerZone('Lecture impossible. Tape les chiffres.'); lancerLecture(); }
+    }
+    async function chercherCode(code) {
+      if (!/^\d{8,14}$/.test(code)) { dessinerZone('Un code-barres a 8 à 14 chiffres.'); return; }
+      arreterLecture();
+      const g = ++st.gen;
+      st.ctl = new AbortController();
+      zone.textContent = ''; U.add(zone, viseur(null, 'code live verrou'), pilule('Recherche du produit…', () => st.ctl.abort()));
+      let delai = false; const minuteur = setTimeout(() => { delai = true; st.ctl.abort(); }, 12000);
+      try { const row = await produitOFF(code, st.ctl.signal); if (g !== st.gen) return; dessinerZone(); montrerRes([row], 'off', row.nom); }
+      catch (e) { if (g !== st.gen) return; dessinerZone(delai ? MSG_OFF.delai : e && e.name === 'AbortError' ? null : msgOFF(e)); lancerLecture(); }
+      finally { clearTimeout(minuteur); }
+    }
+
+    // ---------- Panneau résultat
+    const sommeG = () => st.rows.reduce((s, r) => s + (r.grammes || 0), 0);
+    const estime = () => E.totaux(st.rows.map(r => E.entreeDepuisAliment(r.par100, r.grammes, r.cuisson)));
+    const valeurs = () => {
+      if (!st.manuel) return estime();
+      const f = st.manuel.g0 ? sommeG() / st.manuel.g0 : 1;
+      return { k: Math.round(st.manuel.k * f), p: Math.round(st.manuel.p * f * 10) / 10, c: Math.round(st.manuel.c * f * 10) / 10, f: Math.round(st.manuel.f * f * 10) / 10 };
+    };
+    const affiches = {};
+    function anime(el, cle, to, fmt) {
+      const from = affiches[cle]; affiches[cle] = to;
+      if (from === undefined || from === to || U.reduced()) { el.textContent = fmt(to); return; }
+      const t0 = performance.now(), D = 420;
+      el.textContent = fmt(from);
+      const step = now => { if (affiches[cle] !== to) return; const x = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - x, 3); el.textContent = fmt(from + (to - from) * e); if (x < 1 && el.isConnected) requestAnimationFrame(step); };
+      requestAnimationFrame(step);
+      // Valeur finale garantie même si le navigateur suspend les animations (onglet en arrière-plan)
+      setTimeout(() => { if (affiches[cle] === to) el.textContent = fmt(to); }, D + 80);
+    }
+    function montrerRes(rows, src, titre, remarque) {
+      st.rows = rows; st.src = src; st.titre = titre; st.manuel = null; st.edition = false; st.remarque = remarque || '';
+      Object.keys(affiches).forEach(k => { affiches[k] = 0; });
+      dessinerRes();
+      scr.classList.add('res-on');
+      setTimeout(() => { const b = res.querySelector('.sc-ajout'); if (b) b.focus({ preventScroll: true }); }, 380);
+    }
+    // Fermer le résultat relance la visée (code-barres) ou la caméra (photo)
+    function cacherRes(sansRelance) {
+      const etait = scr.classList.contains('res-on');
+      scr.classList.remove('res-on');
+      if (sansRelance || !etait) return;
+      st.gen++; figer(null); st.apercu = null; dessinerZone(); lancerLecture();
+    }
+    function dessinerRes() {
+      res.textContent = '';
+      const ORDRE_CONF = ['faible', 'moyenne', 'haute'];
+      const conf = st.rows.map(r => r.confiance).filter(c => ORDRE_CONF.indexOf(c) >= 0).sort((a, b) => ORDRE_CONF.indexOf(a) - ORDRE_CONF.indexOf(b))[0];
+      const caps = st.manuel ? 'Saisi à la main' : st.src === 'scan' ? 'Détecté' + (conf ? ' · confiance ' + conf : '') : st.src === 'off' ? 'Open Food Facts' : 'Étiquette';
+      const kEl = h('b', { class: 'num' }), mEls = { p: h('b', { class: 'num' }), c: h('b', { class: 'num' }), f: h('b', { class: 'num' }) };
+      const add = h('button', { class: 'btn sc-ajout', type: 'button' }, 'Ajouter au journal');
+      const maj = () => {
+        const v = valeurs();
+        anime(kEl, 'k', v.k, x => fr(Math.round(x)));
+        ['p', 'c', 'f'].forEach(k => anime(mEls[k], k, v[k], x => fr(Math.round(x * 10) / 10, 1) + ' g'));
+        add.disabled = !st.rows.length || st.rows.some(r => !(r.grammes > 0 && r.grammes <= 3000));
       };
-      const draw = () => {
-        list.textContent = '';
-        if (!st.rows.length) U.add(list, h('p', { class: 'muted sub' }, st.vide ? 'Aucun aliment n’a été reconnu sur cette photo (plat absent, photo floue ou trop sombre). Ajoute les aliments toi-même ou reprends une photo.' : 'Plus aucun aliment : ajoute-en un ou reprends une photo.'));
-        st.rows.forEach((r, i) => {
-          const e = E.entreeDepuisAliment(r.par100, r.grammes, r.cuisson);
-          const kc = h('span', { class: 'num', style: 'font-weight:600' }, fr(e.k) + ' kcal');
-          const etiq = h('span', { class: 'tag ' + (r.corrige ? 'corrige' : 'estime') }, r.corrige ? 'Corrigé par toi' : 'Estimé par l’IA');
-          const g = numInput('sg-' + i, r.grammes, '', v => { r.grammes = v; if (!r.corrige) { r.corrige = true; etiq.className = 'tag corrige'; etiq.textContent = 'Corrigé par toi'; } const e2 = E.entreeDepuisAliment(r.par100, v || 0, r.cuisson); kc.textContent = fr(e2.k) + ' kcal'; recalc(); }, 'numeric');
-          U.add(list, h('div', { class: 'panel', style: 'gap:10px' },
-            h('div', { style: 'display:flex;justify-content:space-between;gap:8px;align-items:flex-start' }, h('div', { style: 'min-width:0' }, h('b', null, r.nom), h('div', { style: 'display:flex;gap:6px;flex-wrap:wrap;margin-top:4px' }, etiq, h('span', { class: 'chip ' + (r.base ? 'good' : 'warn') }, r.base ? 'Valeurs de la base' : 'Valeurs estimées par l’IA'), h('span', { class: 'chip ' + (r.confiance === 'haute' ? 'neutral' : 'warn') }, 'Confiance ' + r.confiance), !r.coherent ? h('span', { class: 'chip bad' }, 'Valeurs à vérifier') : null)), kc),
-            h('div', { class: 'grid2', style: 'align-items:end' }, h('label', { class: 'field', for: 'sg-' + i }, 'Grammes', g), h('div', { class: 'field' }, 'Cuisson', seg(Object.keys(E.CUISSON).map(k => [k, ({ aucune: 'Sans', poele: 'Poêlé', frit: 'Frit' })[k]]), r.cuisson, v => { r.cuisson = v; r.corrige = true; draw(); recalc(); }, 'Cuisson'))),
-            h('div', { style: 'display:flex;gap:16px' }, h('button', { class: 'link', type: 'button', onclick: () => ajouterAliment(null, (en, al) => { r.nom = al.n; r.par100 = al.src === 'recette' ? { n: al.n, k: al.k, p: al.p, c: al.c, f: al.f } : al; r.base = al.src !== 'recette'; r.coherent = true; r.corrige = true; draw(); recalc(); }) }, 'Remplacer'), h('button', { class: 'link', type: 'button', style: 'color:var(--bad)', onclick: () => { st.rows.splice(i, 1); draw(); recalc(); } }, 'Supprimer'))));
-        });
+      const ligne = (r, i) => {
+        const gEl = h('b', { class: 'num' }, fr(r.grammes) + ' g');
+        const bouge = s => { r.grammes = Math.max(5, Math.min(3000, Math.round((r.grammes || 0) + s * pasDe(r.grammes || 0)))); gEl.textContent = fr(r.grammes) + ' g'; gEl.classList.remove('pop'); void gEl.offsetWidth; gEl.classList.add('pop'); maj(); };
+        return h('div', { class: 'sc-ligne', style: '--i:' + i },
+          h('span', { class: 'sc-ligne-n' }, r.nom),
+          h('div', { class: 'sc-qte' },
+            h('button', { class: 'press', type: 'button', 'aria-label': 'Moins de ' + r.nom, onclick: () => bouge(-1) }, icon('minus')), gEl,
+            h('button', { class: 'press', type: 'button', 'aria-label': 'Plus de ' + r.nom, onclick: () => bouge(1) }, icon('plus'))));
       };
-      save.addEventListener('click', async () => {
-        const j = journal(jour);
-        st.rows.forEach(r => { const e = E.entreeDepuisAliment(r.par100, r.grammes, r.cuisson); j.items.push(Object.assign(e, { id: U.uid(), slot: st.slot, src: 'scan', conf: r.confiance, corrige: !!r.corrige, ts: new Date().toISOString() })); });
-        save.disabled = true;
-        try { await saveJournal(jour, j); close(); U.toast('Repas enregistré dans ton journal'); if (window.CapSon) window.CapSon.jouer('valider'); } catch (e) { U.toast('Échec, réessaie'); }
+      // Saisie à la main : remplace l'estimation (les +/− l'ajustent ensuite au prorata des grammes)
+      const edit = h('div', { class: 'sc-edit', hidden: !st.edition });
+      if (st.edition) {
+        const v = valeurs(), m = { k: v.k, p: v.p, c: v.c, f: v.f }, err = h('div', { class: 'err', role: 'alert' });
+        U.add(edit, h('div', { class: 'sc-edit-g' },
+          h('label', { class: 'field', for: 'sc-mk' }, 'kcal', numInput('sc-mk', m.k, '', x => { m.k = x; }, 'numeric')),
+          h('label', { class: 'field', for: 'sc-mp' }, 'P (g)', numInput('sc-mp', m.p, '', x => { m.p = x; })),
+          h('label', { class: 'field', for: 'sc-mc' }, 'G (g)', numInput('sc-mc', m.c, '', x => { m.c = x; })),
+          h('label', { class: 'field', for: 'sc-mf' }, 'L (g)', numInput('sc-mf', m.f, '', x => { m.f = x; }))), err,
+          h('div', { class: 'sc-edit-b' },
+            st.manuel ? h('button', { class: 'btn small secondary', type: 'button', onclick: () => { st.manuel = null; st.edition = false; dessinerRes(); } }, 'Revenir à l’estimation') : null,
+            h('button', { class: 'btn small', type: 'button', onclick: () => {
+              if (!(m.k >= 0 && m.k <= 5000)) { err.textContent = 'Calories entre 0 et 5 000.'; return; }
+              if ([m.p, m.c, m.f].some(x => !(x >= 0 && x <= 500))) { err.textContent = 'Macros entre 0 et 500 g.'; return; }
+              st.manuel = { k: Math.round(m.k), p: m.p, c: m.c, f: m.f, g0: sommeG() }; st.edition = false; dessinerRes();
+            } }, 'Valider')));
+      }
+      add.addEventListener('click', async () => {
+        add.disabled = true;
+        const j = journal(jour), ts = new Date().toISOString(), conf = st.src === 'scan' ? null : 'haute', n0 = j.items.length;
+        if (st.manuel) { const v = valeurs(); j.items.push(Object.assign({ n: st.titre.slice(0, 60), q: sommeG() }, v, { id: U.uid(), slot: st.slot, src: st.src, conf, ts })); }
+        else st.rows.forEach(r => { const e = E.entreeDepuisAliment(r.par100, r.grammes, r.cuisson); if (r.code) e.code = r.code; j.items.push(Object.assign(e, { id: U.uid(), slot: st.slot, src: st.src, conf: r.confiance || conf, ts })); });
+        if (st.src === 'scan' && st.apercu && j.items[n0]) { const m = await miniature(st.apercu); if (m) j.items[n0].img = m; }
+        try { await saveJournal(jour, j); fermer(); U.toast('Ajouté au journal · ' + fr(valeurs().k) + ' kcal'); if (window.CapSon) window.CapSon.jouer('valider'); }
+        catch (e) { add.disabled = false; U.toast('Échec, réessaie'); }
       });
-      U.add(body, h('img', { src: st.apercu, alt: 'Photo analysée', class: 'scan-img', style: 'max-height:160px' }),
-        st.remarque ? h('div', { class: 'note' }, h('b', null, 'Remarque de l’IA : '), st.remarque) : null,
-        st.notes.length ? h('p', { class: 'foot', style: 'color:var(--warn)' }, st.notes.join(' ')) : null,
-        list, h('button', { class: 'btn tinted small', type: 'button', onclick: () => ajouterAliment(null, (en, al, q, cu) => { st.rows.push({ nom: al.n, grammes: al.src === 'recette' ? null : q, cuisson: cu || 'aucune', confiance: 'haute', par100: al, base: true, coherent: true, corrige: true }); if (al.src === 'recette') { st.rows.pop(); U.toast('Ajoute une recette depuis le journal'); } draw(); recalc(); }) }, icon('plus'), 'Ajouter un ingrédient'),
-        tot, h('div', { class: 'field' }, 'Repas', slotSeg(st.slot, v => { st.slot = v; })), save);
-      draw(); recalc();
+      const boite = (lbl, el) => h('div', { class: 'sc-boite' }, h('small', null, lbl), el);
+      U.add(res,
+        h('div', { class: 'grab' }),
+        st.src === 'scan' && st.apercu ? h('img', { class: 'sc-res-img', src: st.apercu, alt: 'Photo analysée' }) : null,
+        h('div', { class: 'sc-res-h' }, h('div', { style: 'min-width:0' }, h('p', { class: 'sc-caps' }, caps), h('h3', null, st.titre)), h('div', { class: 'sc-kcal' }, kEl, h('span', null, 'kcal'))),
+        st.src === 'off' && st.rows[0] && st.rows[0].qualite ? carteQualite(st.rows[0].qualite) : null,
+        h('div', { class: 'sc-lignes' }, st.rows.map(ligne)),
+        h('div', { class: 'sc-boites' }, boite('Protéines', mEls.p), boite('Glucides', mEls.c), boite('Lipides', mEls.f)),
+        edit,
+        h('div', { class: 'sc-actions' },
+          h('button', { class: 'sc-modif press', type: 'button', 'aria-expanded': String(st.edition), onclick: () => { st.edition = !st.edition; dessinerRes(); } }, icon('edit'), st.edition ? 'Fermer' : 'Modifier'),
+          add));
+      maj();
     }
-    close = U.sheet('Scanner un repas', body, { focus: false, onClose: () => { if (st.ctl) st.ctl.abort(); } });
-    etapeChoix();
-  }
+    choisir(st.mode);
+  };
 
   // ================================================================ Activités
   function ajouterActivite(d) {
@@ -758,7 +1143,7 @@
 
   J.ajouter = (k, d) => {
     if (k === 'aliment') return ajouterAliment();
-    if (k === 'scan') return scanner();
+    if (k === 'scan') return J.ecranScan(d || U.derive());
     if (k === 'activite') return ajouterActivite(d || U.derive());
     if (k === 'eau') { const j = journal(jour); j.eauMl += 250; return saveJournal(jour, j).then(() => U.toast('+250 ml'), () => U.toast('Échec, réessaie')); }
   };
