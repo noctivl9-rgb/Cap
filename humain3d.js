@@ -117,9 +117,11 @@ void main() {
     return { p: bf(P), n: bf(N), i: ib, nb: I.length };
   }
   // position + rotation (w,x,y,z) d'un agrès à l'image f0→f1 (a = fraction)
-  function agPose(g, f0, f1, a) {
+  function agPose(g, f0, f1, a, amp) {
     if (g.p) return g.p;
-    const p0 = g.f[f0], p1 = g.f[f1], r = p0.map((v, i) => v * (1 - a) + p1[i] * a), l = Math.hypot(r[3], r[4], r[5], r[6]) || 1;
+    const p0 = g.f[f0], p1 = g.f[f1], r = p0.map((v, i) => v * (1 - a) + p1[i] * a);
+    if (amp !== undefined && amp < 0.999) for (let i = 0; i < 7; i++) r[i] = g.f[0][i] * (1 - amp) + r[i] * amp;
+    const l = Math.hypot(r[3], r[4], r[5], r[6]) || 1;
     for (let i = 3; i < 7; i++) r[i] /= l; return r;
   }
 
@@ -136,7 +138,7 @@ void main() {
     const cv = document.createElement('canvas'); cv.className = 'h3d'; cv.setAttribute('aria-hidden', 'true');
     let gl = null; try { gl = cv.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true }); } catch (e) { gl = null; }
     let exo = o.exo || 'pompes', D = null, raf = 0, actif = true, coul = o.peau || BLEU, frm = Object.assign({ corpulence: 0, muscle: 0 }, o.forme || {});
-    let temps = 0, cibleT = 0, vit = o.vitesse || 1, dern = 0, pauseJusqua = 0;
+    let temps = 0, cibleT = 0, vit = o.vitesse || 1, dern = 0, pauseJusqua = 0, qual = o.niveau !== undefined ? o.niveau : 1, qualS = qual, amp = 1;
     const cam = { c: null, v: [0, 0, 0], r: 2 };
     let R = null; // ressources GPU
     const pret = (gl ? charger(o.sexe || 'h') : Promise.reject(new Error('webgl'))).then(d => { D = d; init(); return true; });
@@ -165,8 +167,13 @@ void main() {
       for (let j = 0; j < nb; j++) {
         const i0 = (f0 * nb + j) * 7, i1 = (f1 * nb + j) * 7;
         let s = d[i0] * d[i1] + d[i0 + 1] * d[i1 + 1] + d[i0 + 2] * d[i1 + 2] + d[i0 + 3] * d[i1 + 3] < 0 ? -1 : 1;
-        let q = [0, 1, 2, 3].map(k => d[i0 + k] * (1 - a) + s * d[i1 + k] * a); const l = Math.hypot(...q); q = q.map(v => v / l);
-        const tp = [4, 5, 6].map(k => d[i0 + k] * (1 - a) + d[i1 + k] * a);
+        let q = [0, 1, 2, 3].map(k => d[i0 + k] * (1 - a) + s * d[i1 + k] * a);
+        let tp = [4, 5, 6].map(k => d[i0 + k] * (1 - a) + d[i1 + k] * a);
+        if (amp < 0.999) { // mouvement partiel : on reste plus près de la position de départ
+          const z = j * 7, sz = d[z] * q[0] + d[z + 1] * q[1] + d[z + 2] * q[2] + d[z + 3] * q[3] < 0 ? -1 : 1;
+          q = q.map((v, k) => d[z + k] * sz * (1 - amp) + v * amp); tp = tp.map((v, k) => d[z + 4 + k] * (1 - amp) + v * amp);
+        }
+        const l = Math.hypot(...q); q = q.map(v => v / l);
         const qs = qmul(q, R.rq[j]), r = qrot(qs, R.rt[j]);
         R.q.set(qs, j * 4); R.t.set([tp[0] - r[0], tp[1] - r[1], tp[2] - r[2]], j * 3);
         if (j === R.iPel) R.pel = tp; else if (j === R.iCou) R.cou = tp; else if (j === R.iPg) R.pg = tp; else if (j === R.iPd) R.pd = tp; else if (j === R.iTete) R.tete = tp;
@@ -193,11 +200,11 @@ void main() {
       gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
       const ph = poser(temps), C = D.clips[exo];
       // la caméra suit le centre du corps (bassin + cou), avec un ressort
-      const cible = [(R.pel[0] + R.cou[0]) / 2, (R.pel[1] + R.cou[1]) / 2, (R.pel[2] * 0.55 + R.cou[2] * 0.45)];
+      const cible = [R.pel[0] * 0.4 + R.cou[0] * 0.3 + R.tete[0] * 0.3, R.pel[1] * 0.4 + R.cou[1] * 0.3 + R.tete[1] * 0.3, R.pel[2] * 0.45 + R.cou[2] * 0.25 + R.tete[2] * 0.3]; // corps + tête
       const b = cam.boite, mid = [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2, (b[0][2] + b[1][2]) / 2];
-      const voulu = [0, 1, 2].map(k => mid[k] + (cible[k] - cam.moy[k]) * 0.4);
+      const voulu = [0, 1, 2].map(k => mid[k] + (cible[k] - cam.moy[k]) * 0.8); // la caméra accompagne le mouvement
       if (!cam.c) cam.c = voulu.slice();
-      for (let k = 0; k < 3; k++) { cam.v[k] += (voulu[k] - cam.c[k]) * 0.012 - cam.v[k] * 0.16; cam.c[k] += cam.v[k]; }
+      for (let k = 0; k < 3; k++) { cam.v[k] += (voulu[k] - cam.c[k]) * 0.02 - cam.v[k] * 0.2; cam.c[k] += cam.v[k]; }
       const az = (o.az !== undefined ? o.az : (AZ[exo] || 60)) * Math.PI / 180 + (reduit() ? 0 : Math.sin(now / 4200) * 0.16), el = 0.13, fov = 0.5;
       const dist = cam.r / Math.sin(fov / 2) * (W > H ? 0.92 : 1.0) * Math.max(1, H / W * 0.95);
       const oeil = [cam.c[0] + Math.sin(az) * Math.cos(el) * dist, cam.c[1] - Math.cos(az) * Math.cos(el) * dist, cam.c[2] + Math.sin(el) * dist];
@@ -231,7 +238,7 @@ void main() {
         C.agres.forEach(g => {
           const G = g.t === 'b' ? R.cube : R.cyl;
           if (G !== geo) { geo = G; attr(aP, G.p, 3); attr(aN, G.n, 3); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.i); }
-          const r = agPose(g, ph.f0, ph.f1, ph.a);
+          const r = agPose(g, ph.f0, ph.f1, ph.a, amp);
           gl.uniformMatrix4fv(u.uM, false, new Float32Array(mat4QTS(r.slice(3), r, g.s))); gl.drawElements(gl.TRIANGLES, G.nb, gl.UNSIGNED_SHORT, 0);
         });
       }
@@ -241,8 +248,11 @@ void main() {
       raf = 0; if (!cv.isConnected || !actif) return;
       const dt = dern ? Math.min(50, now - dern) : 16; dern = now;
       if (D) {
-        if (o.auto !== false && !reduit() && now > pauseJusqua) cibleT += dt / 1000 * (D.F / (DUREE[exo] || 2.3)) * vit;
-        temps += (cibleT - temps) * Math.min(1, dt / 90); // l'humain rattrape la règle en douceur
+        qualS += (qual - qualS) * Math.min(1, dt / 260);
+        amp = qualS <= 0.001 ? 0.07 : 0.32 + 0.68 * Math.min(1, qualS);
+        if (o.auto !== false && !reduit() && now > pauseJusqua) cibleT += dt / 1000 * (D.F / (DUREE[exo] || 2.3)) * vit * (qualS <= 0.001 ? 0.35 : 0.6 + 0.5 * Math.min(1, qualS));
+        temps += (cibleT - temps) * Math.min(1, dt / 70); // l'humain suit la règle sous le doigt, en douceur
+        if (qualS < 0.4 && !reduit()) temps += Math.sin(now / 38) * 0.06 * (0.4 - qualS) * D.F / 12; // petit tremblement quand c'est dur
         dessiner(now);
       }
       raf = requestAnimationFrame(boucle);
@@ -251,7 +261,8 @@ void main() {
     pret.then(jouer, () => {});
     return {
       el: cv, pret,
-      avancer(n) { if (!D) return; cibleT += n * D.F / 12; pauseJusqua = performance.now() + 1200; },
+      avancer(n) { if (!D) return; cibleT += n * D.F / 12; pauseJusqua = performance.now() + 900; },
+      niveau(x) { qual = Math.max(0, Math.min(1.2, x)); },
       changer(n) { exo = n; temps = cibleT = 0; if (D) cadrer(false); },
       forme(f) { Object.assign(frm, f); if (D) appliquerForme(); },
       peau(c) { coul = c || BLEU; },

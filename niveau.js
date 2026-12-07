@@ -75,7 +75,7 @@
         avancer: n => fallback ? fallback.avancer(n * 2) : h3.avancer(n),
         changer: nid => fallback ? fallback.changer(nid) : h3.changer(nid),
         arreter: () => { h3.arreter(); if (fallback) fallback.arreter(); },
-        forme: f => h3.forme(f), peau: c => h3.peau(c)
+        forme: f => h3.forme(f), peau: c => h3.peau(c), niveau: x => h3.niveau(x)
       };
     }
     return sprite(id, o);
@@ -126,6 +126,12 @@
   }
 
   // ---------------------------------------------------------------- calculs
+  // Qualité du geste montrée par l'humain (0 → il force à peine, 1 → mouvement complet au niveau avancé)
+  function qualite(ex, v) {
+    const p = (U() && U().S.profil) || {}, s = p.sexe === 'F' ? ex.lvl.f : ex.lvl.h;
+    const x = ex.rel ? v / (p.poids || 75) : v;
+    return !x ? 0 : Math.min(1, x / s[1]);
+  }
   function niveauDe(ex, v, p) {
     if (v === null || v === undefined) return null;
     const s = p.sexe === 'F' ? ex.lvl.f : ex.lvl.h;
@@ -214,7 +220,9 @@
       rg = regle({ min: ex.min, max: ex.max, pas: ex.pas, val: v0, dec: ex.dec, unite: ex.unite, change: (v, d) => {
         nombre.textContent = fr(v, v % 1 ? 1 : 0);
         if (d && hum) hum.avancer(d * (ex.pas >= 2 ? 0.75 : 1)); // l'humain avance avec la règle
+        if (hum && hum.niveau) hum.niveau(qualite(ex, v));    // et son mouvement s'améliore avec le nombre
       } });
+      if (hum && hum.niveau) hum.niveau(qualite(ex, v0));
       rg.el.setAttribute('aria-label', ex.q);
       zoneRegle.appendChild(rg.el);
       retour.setAttribute('aria-label', i ? 'Question précédente' : 'Fermer');
