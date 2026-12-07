@@ -746,8 +746,7 @@
     const nbPre = pre ? pre.split(' ').length : 0, nbMots = nbPre + s.q.split(' ').length;
     const titre = h('h1', { class: 'fx-titre', 'aria-label': (pre ? pre + ' ' : '') + s.q }, pre ? fxMots(pre, 0, 'fx-pre') : null, pre ? h('br') : null, fxMots(s.q, nbPre));
     const marque = window.CapLogo ? h('span', { class: 'fx-marque', 'aria-hidden': 'true', html: window.CapLogo.mark({ size: 30, mode: 'dark' }) }) : null;
-    const pq = pourquoiQuestion(s);
-    const aide = (s.lead || pq) && s.id !== 'plan' && s.id !== 'bilan' ? h('details', { class: 'fx-aide' }, h('summary', null, 'Pourquoi cette question ?'), s.lead ? h('p', null, s.lead) : null, pq ? [...pq.querySelectorAll('p')] : null) : null;
+    const aide = null; // comme le modèle : pas de texte d'aide sous la question
     const delai = Math.min(760, 140 + nbMots * 42);
 
     const err = h('div', { class: 'fx-err', role: 'alert' });
@@ -811,13 +810,6 @@
       if (depuisAccueil) top.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: FX_E });
     }
     if (ctx.focus && OB.dir > 0) setTimeout(() => { if (q.isConnected && document.activeElement === document.body) ctx.focus(); }, delai);
-  }
-  // « Pourquoi cette question ? » : l'utilité déclarée dans le registre des questions (matrice.js), vérifiée par les tests.
-  function pourquoiQuestion(s) {
-    const M = window.CapMatrice; if (!M || s.auto || s.id === 'bilan' || s.id === 'plan') return null;
-    const q = M.REGISTRE.find(x => x.id === s.id) || M.REGISTRE.find(x => (s.f || []).indexOf(x.variable) >= 0);
-    if (!q || !q.utilite) return null;
-    return h('details', { class: 'ob-pq' }, h('summary', null, 'Pourquoi cette question ?'), h('p', null, q.utilite), s.optional ? h('p', { class: 'foot muted' }, 'Facultatif : tu peux passer, Cap utilisera une hypothèse prudente et te le dira.') : null);
   }
   // Réponse donnée, gardée dans le fil (bulle) et en pastille en haut
   function noterFil(s, passe) {

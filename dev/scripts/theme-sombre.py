@@ -40,8 +40,8 @@ def fond(c):
     if not v: return c
     r, g, b, a = v; L = lum(r, g, b)
     if a < 0.3 and L > 0.9: return c                      # voile blanc léger : reste un reflet clair
-    if L > 0.9: return fmt(28, 28, 30, a)                # blanc → carte graphite #1c1c1e
-    if L > 0.75: return fmt(44, 44, 46, a)               # gris clair → surface #2c2c2e
+    if L > 0.9: return fmt(29, 31, 37, a)                # blanc → carte graphite #1d1f25
+    if L > 0.75: return fmt(39, 42, 49, a)               # gris clair → surface #272a31
     if L < 0.12 and a < 0.3: return fmt(255, 255, 255, a * 0.9)  # voile noir → voile blanc
     return c
 
