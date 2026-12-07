@@ -26,35 +26,25 @@ h1, .lt h1, .nb-tete h1 { font-weight: 800 !important; letter-spacing: -.035em !
 }
 .fx .fx-pre .fx-m { -webkit-text-fill-color: currentColor; }
 
-/* ---- Boutons cerclés de métal + éclat qui glisse sur le bord */
-.fx .fx-btn, .fx-envoi:not(:disabled), .btn:not(.text):not(.small), .tabbar.nav5 .nav-plus.nav-scan, .fx-rond {
-  position: relative;
-  border: 1px solid transparent !important;
-  background:
-    linear-gradient(180deg, rgba(62,62,66,.96), rgba(26,26,28,.98)) padding-box,
-    conic-gradient(from calc(var(--mx) * 360deg), rgba(255,255,255,.22), #ffffff 9%, rgba(255,255,255,.28) 20%, rgba(255,255,255,.14) 40%, rgba(255,255,255,.75) 56%, rgba(255,255,255,.16) 70%, rgba(255,255,255,.22)) border-box !important;
-  color: #fff !important;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 10px 28px rgba(0,0,0,.5) !important;
+/* ---- Boutons : verre sombre net (fin liseré clair en haut), sans halo ni éclat coloré.
+   Le bouton principal du questionnaire est blanc, texte noir, comme les boutons iOS sur fond sombre. */
+.fx .fx-btn, .btn:not(.text):not(.small), .tabbar.nav5 .nav-plus.nav-scan, .fx-rond {
+  position: relative; border: 0 !important;
+  background: linear-gradient(180deg, #3a3b40, #26272b) !important; color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 .5px rgba(255,255,255,.1), 0 8px 22px rgba(0,0,0,.45) !important;
   -webkit-backdrop-filter: none; backdrop-filter: none;
 }
-.fx .fx-btn::after, .fx-envoi:not(:disabled)::after, .btn:not(.text):not(.small)::after, .tabbar.nav5 .nav-plus.nav-scan::after {
-  content: ""; display: block !important; position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; pointer-events: none;
-  /* point du bord à l'angle du reflet : direction ramenée sur le contour du bouton (carré étiré à sa taille) */
-  --th: calc(var(--mx) * 360deg + 32deg);
-  --k: max(sin(var(--th)), calc(-1 * sin(var(--th))), cos(var(--th)), calc(-1 * cos(var(--th))));
-  left: calc(50% + sin(var(--th)) / var(--k) * 50%);
-  top: calc(50% - cos(var(--th)) / var(--k) * 50%);
-  background: radial-gradient(circle, rgba(255,236,214,.95) 0%, rgba(255,186,140,.45) 28%, rgba(255,160,120,0) 70%);
-  mix-blend-mode: screen; filter: blur(1.5px); opacity: .9; transform: none; animation: none;
-}
-.fx .fx-btn:disabled { opacity: .45; }
-.fx .fx-btn:disabled::after, .btn:disabled::after { display: none !important; }
-.fx-envoi:not(:disabled) svg.i, .tabbar.nav5 .nav-plus.nav-scan svg.i { color: #fff; }
+.fx .fx-btn::after, .fx .fx-btn::before, .fx-envoi::after, .btn::after, .nav-scan::after { display: none !important; }
+.fx-envoi:not(:disabled) { background: #ffffff !important; color: #000 !important; }
+.fx-envoi:not(:disabled) svg.i { color: #000 !important; }
+.fx .fx-btn:not(:disabled) { background: #ffffff !important; color: #000 !important; box-shadow: 0 8px 24px rgba(0,0,0,.4) !important; font-weight: 600; }
+.fx .fx-btn:not(:disabled):active { background: #e4e4e8 !important; }
+.fx .fx-btn:disabled { opacity: 1; background: #2a2b2f !important; color: rgba(255,255,255,.35) !important; box-shadow: none !important; }
+.tabbar.nav5 .nav-plus.nav-scan svg.i { color: #fff; }
 
 /* ---- Pastilles : verre sombre, la choisie en blanc nacré */
 .fx .choice[aria-checked="true"], .fx-chip:active { background: linear-gradient(180deg, #ffffff, #dcdde2) !important; color: #000; }
 
-@media (prefers-reduced-motion: reduce) { .fx .fx-btn::after, .fx-envoi::after, .btn::after, .nav-scan::after { opacity: .6; } }
 
 /* ---- Bouton final « Commencer mon plan » : blanc franc, texte noir, petite flèche — sobre, comme les boutons iOS */
 .fx .fx-btn.fx-wow {

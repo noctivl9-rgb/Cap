@@ -22,17 +22,15 @@
 .pz-corps > * { will-change: transform, opacity; }
 /* Chiffres en points */
 .pz-hero { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px 0 2px; }
-.pz-mat { display: flex; gap: 10px;  }
-.pz-g { display: grid; grid-template-columns: repeat(var(--w), 9px); grid-auto-rows: 9px; gap: 4px; }
-.pz-g i { display: block; border-radius: 50%; background: #f5f5f7; will-change: transform, opacity; }
+.pz-mat { font-family: var(--f-titre); font-size: 76px; line-height: 1; font-weight: 700; letter-spacing: -.045em; color: #fff; font-variant-numeric: tabular-nums; }
 
 .pz-k { margin: 0; font-size: 12px; font-weight: 600; letter-spacing: .22em; text-transform: uppercase; color: var(--mu); }
-.pz-onde { width: 100%; height: 64px; margin-top: 4px; }
+.pz-onde { width: 100%; height: 24px; margin-top: 10px; }
 .pz-onde svg { width: 100%; height: 100%; overflow: visible; }
-.pz-onde .o1, .pz-onde .o2 { fill: none; stroke: var(--orange); stroke-width: 2; stroke-linecap: round;  }
+.pz-onde .o1, .pz-onde .o2 { fill: none; stroke: #f5f5f7; stroke-width: 6; stroke-linecap: round; }
 .pz-onde .o2 { opacity: .55; }
-.pz-onde .reste { fill: none; stroke: rgba(255,255,255,.35); stroke-width: 1.2; }
-.pz-onde .rep { fill: #f0d2b8; }
+.pz-onde .reste { fill: none; stroke: rgba(255,255,255,.14); stroke-width: 6; stroke-linecap: round; }
+.pz-onde .rep { fill: #fff; stroke: #12141a; stroke-width: 3; }
 /* Cartes */
 .pz-carte { padding: 18px; border-radius: 28px; background: var(--card); }
 .pz-h { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--tx2); }

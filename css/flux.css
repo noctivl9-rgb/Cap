@@ -39,9 +39,9 @@
 .fx-hist { list-style: none; margin: 0; padding: 18px 0 0; display: flex; flex-direction: column; gap: 12px; }
 .fx-hist li { display: flex; flex-direction: column; gap: 7px; }
 .fx-hist p { margin: 0; display: flex; align-items: center; gap: 9px; font-size: 14px; line-height: 1.3; color: rgba(235,235,245,.5); }
-.fx .fx-coche { color: #000; }
-.fx-coche { flex: none; width: 16px; height: 16px; border-radius: 4.5px; background: #f2f2f4; color: #000; display: grid; place-items: center; }
-.fx-coche svg.i { width: 12px; height: 12px; stroke-width: 3.2; }
+.fx .fx-coche { color: #34c759; }
+.fx-coche { flex: none; width: 18px; height: 18px; border-radius: 50%; background: rgba(52,199,89,.16); color: #34c759; display: grid; place-items: center; }
+.fx-coche svg.i { width: 11px; height: 11px; stroke-width: 3; }
 .fx-bulle { align-self: flex-end; max-width: 78%; padding: 6px 12px; border-radius: 14px; background: linear-gradient(90deg, #dcebe6, #eafff9); color: #000;
   font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-q { display: flex; flex-direction: column; gap: 14px; padding-top: 22px; }

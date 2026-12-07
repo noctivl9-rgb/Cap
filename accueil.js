@@ -129,6 +129,11 @@
     if (d.corps) {
       const pes = S.pesees.filter(r => typeof r.poids === 'number').sort((a, b) => a.date.localeCompare(b.date)), last = pes[pes.length - 1];
       out.push(K.tuile({ mod: 'corps', icone: 'scale', titre: 'Poids', valeur: last ? wfmt(last.poids) : '–', sous: last ? (d.p.cible && d.p.objectif !== 'maintenir' ? 'objectif ' + wfmt(d.p.cible) : U().fmtD(last.date)) : 'aucune pesée', vide: !last, visuel: K.courbe(pes.slice(-12).map(r => ({ x: r.date, y: r.poids })), { l: 132, h: 34 }), onclick: () => (window.CapPoids ? window.CapPoids.ouvrir() : U().aller('corps', null, 'evolution')), aria: 'Poids : ' + (last ? wfmt(last.poids) : 'aucune pesée') }));
+      if (window.CapProgres) {
+        const sem = Date.now() - 7 * 864e5, jours = new Set();
+        window.CapProgres.series().forEach(x => x.pts.forEach(q => { if (q[0] >= sem) jours.add(new Date(q[0]).toDateString()); }));
+        out.push(K.tuile({ mod: 'corps', icone: 'chart', titre: 'Tes progrès', valeur: jours.size + '/7', sous: 'jours suivis cette semaine', onclick: () => window.CapProgres.ouvrir(), aria: 'Tes progrès : ' + jours.size + ' jours suivis sur 7. Ouvrir les courbes' }));
+      }
     }
     if (d.argent && d.fin && d.fin.ok) {
       const n = d.fin.niveaux, pct = n.intermediaire.montant > 0 ? Math.max(0, Math.min(1, d.fin.actuelle / n.intermediaire.montant)) : 0;

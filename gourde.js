@@ -36,17 +36,17 @@ void main(){
   float eau=smoothstep(-aa,aa,d)*ins*on;
   // corps de l'eau : bleu vif sous la surface, nuit vers le fond, ombré sur les bords du cylindre
   float pr=clamp(d/(${BAS}.-s+1.),0.,1.);
-  vec3 c=mix(vec3(.17,.52,1.),vec3(.03,.11,.52),pow(pr,.8));
+  vec3 c=mix(vec3(.26,.52,.84),vec3(.04,.13,.30),pow(pr,.8));
   float sx=(X-60.)/38.;
   c*=1.-.42*sx*sx;
-  c+=vec3(.08,.2,.36)*exp(-pow((X-29.)/5.,2.));
+  c+=vec3(.08,.16,.26)*exp(-pow((X-29.)/5.,2.));
   // lueurs mouvantes (lumière réfractée par la surface)
   float ca=sin(X*.085+t*.9+sin(Y*.05-t*.6)*1.6)*sin(Y*.07-t*.7+sin(X*.06+t*.4)*1.6);
   c+=vec3(.10,.22,.40)*smoothstep(.2,1.,ca)*(1.-pr)*.45;
   // inscription vue à travers l'eau : bleu clair, déformée et qui ondule
   vec2 w=vec2(sin(Y*.15+t*2.)*2.4+sin(Y*.047-t*1.2)*1.8, sin(X*.13+t*1.6)*1.7+a*.5*sin(X*.2+ph))/vec2(120.,250.);
   float lb=texture2D(tM,v+w).g;
-  c=mix(c,vec3(.42,.70,1.),lb*.8);
+  c=mix(c,vec3(.58,.74,.92),lb*.7);
   // face supérieure (vue un peu de dessus) : bande claire juste au-dessus de la ligne, plus large quand ça penche
   float ep=3.2+abs(pe)*5.+a*.35;
   float face=(smoothstep(-ep,-ep+1.2,d)-smoothstep(-aa,aa,d))*ins*on;
@@ -56,9 +56,9 @@ void main(){
   // inscription hors de l'eau : argent brossé
   float le=m.g*(1.-eau)*(1.-face);
   col=mix(col,mix(vec3(.90,.90,.92),vec3(.74,.75,.78),clamp((Y-136.)/36.,0.,1.)),le*.95);
-  col=mix(col,c,eau);
-  col=mix(col,mix(vec3(.30,.62,1.),vec3(.55,.80,1.),clamp(-d/ep,0.,1.)),face*.92);
-  col+=vec3(.55,.8,1.)*lisere*.55;
+  col=mix(col,mix(c,base.rgb,.16),eau);
+  col=mix(col,mix(vec3(.38,.60,.86),vec3(.66,.80,.95),clamp(-d/ep,0.,1.)),face*.85);
+  col+=vec3(.75,.86,1.)*lisere*.45;
   // reflets du verre (rendus dans Blender) par-dessus l'eau
   col+=max(base.rgb-.1,0.)*1.3*eau;
   gl_FragColor=vec4(col*al,al);
@@ -126,7 +126,7 @@ void main(){
     const lg = (gid, stops, x2, y2) => { const g = el('linearGradient', { id: gid, x1: 0, y1: 0, x2: x2 === undefined ? 1 : x2, y2: y2 || 0 }, defs); stops.forEach(s => el('stop', { offset: s[0], 'stop-color': s[1], 'stop-opacity': s[2] === undefined ? 1 : s[2] }, g)); return g; };
     lg(id + 'm', [[0, '#5c5e64'], [.18, '#f4f4f6'], [.34, '#a7a9ae'], [.52, '#ffffff'], [.7, '#8b8d93'], [.86, '#e6e6ea'], [1, '#55575c']]);
     lg(id + 'v', [[0, '#050506'], [.5, '#0d0d10'], [1, '#040405']]);
-    lg(id + 'e', [[0, '#3a6bff'], [.45, '#1d44dc'], [1, '#0a1c86']], 0, 1);
+    lg(id + 'e', [[0, '#4a86d6'], [.45, '#2a5fae'], [1, '#0f2c5e']], 0, 1);
     lg(id + 'r', [[0, '#ffffff', .34], [1, '#ffffff', 0]]);
     lg(id + 't', [[0, '#ffffff'], [.48, '#e9e9ee'], [.55, '#9a9ca3'], [.62, '#d6d7dc'], [1, '#ffffff']], 0, 1);
     const clipC = el('clipPath', { id: id + 'c' }, defs); el('path', { d: CORPS }, clipC);

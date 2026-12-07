@@ -1,22 +1,12 @@
 /* Cap — écran Poids, sombre et animé (ouvert depuis Aujourd'hui : sous-titre « poids → objectif » et tuile Poids).
  * Composants animés par ressorts (motion.js), recréés d'après Motion Studies (designbookmark.com/motion) :
- * chiffres en points lumineux, phrase qui roule (Word roll), courbe (Stat card), compteur ± (Number stepper),
+ * gros chiffre qui défile, phrase qui roule (Word roll), courbe (Stat card), compteur ± (Number stepper),
  * segments avec légende floutée (Segmented control), série de pesées.
  * Seules les pesées enregistrées sont utilisées ; rien n'est estimé. */
 (function () {
   'use strict';
   const U = () => window.CapUI, M = () => window.CapMotion;
   const DATE_OBJ = '2027-01-31', POIDS_OBJ = 64, JOUR = 864e5;
-
-  // Chiffres 5 × 7 points, comme un afficheur
-  const G = {
-    0: ['01110', '10001', '10011', '10101', '11001', '10001', '01110'], 1: ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
-    2: ['01110', '10001', '00001', '00010', '00100', '01000', '11111'], 3: ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
-    4: ['00010', '00110', '01010', '10010', '11111', '00010', '00010'], 5: ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
-    6: ['00110', '01000', '10000', '11110', '10001', '10001', '01110'], 7: ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
-    8: ['01110', '10001', '10001', '01110', '10001', '10001', '01110'], 9: ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
-    ',': ['00', '00', '00', '00', '00', '01', '10'], '-': ['000', '000', '000', '111', '000', '000', '000']
-  };
 
   const jourId = t => U().dayId(new Date(t));
   const ms = id => new Date(id + 'T12:00').getTime();
@@ -59,47 +49,30 @@
     const fermer = () => { document.removeEventListener('keydown', esc); X.t = 1; m.apres(m.reduit() ? 0 : 0.42, () => scr.remove()); };
     const esc = e => { if (e.key === 'Escape') fermer(); };
 
-    // ---------- Chiffres en points (poids actuel)
-    const mat = h('div', { class: 'pz-mat', role: 'img' });
-    let points = [];
+    // ---------- Poids actuel : gros chiffre net qui défile jusqu'à la valeur
+    const mat = h('div', { class: 'pz-mat num', role: 'img' });
+    const VP = m.ressort('doux', 0);
+    let vInit = true, vNul = true;
     function afficherPoids(v) {
-      const txt = v === null ? '--' : f1(v * D.k);
-      mat.setAttribute('aria-label', v === null ? 'Poids inconnu' : txt + ' ' + D.u);
-      const chars = [...txt];
-      const memes = points.length && mat.dataset.forme === chars.map(c => (G[c] || G['-'])[0].length).join();
-      if (!memes) { mat.textContent = ''; points = []; }
-      let col = 0, n = 0;
-      chars.forEach(ch => {
-        const g = G[ch] || G['-'], w = g[0].length;
-        const box = memes ? null : mat.appendChild(h('span', { class: 'pz-g', style: '--w:' + w })); // même forme : on garde les points
-        g.forEach((row, r) => [...row].forEach((b, c) => {
-          let p = points[n];
-          if (!p) { p = { el: h('i'), s: m.ressort('pop', 0) }; box.appendChild(p.el); points[n] = p; }
-          const on = b === '1' ? 1 : 0;
-          if (p.s.t !== on) m.apres((col + c) * 0.022 + r * 0.006, () => { p.s.t = on; });
-          n++;
-        }));
-        col += w + 1;
-      });
-      mat.dataset.forme = chars.map(c => (G[c] || G['-'])[0].length).join();
+      vNul = v === null;
+      mat.setAttribute('aria-label', vNul ? 'Poids inconnu' : f1(v * D.k) + ' ' + D.u);
+      if (vNul) return;
+      VP.t = v * D.k; if (vInit) { VP.x = VP.t * 0.92; vInit = false; }
     }
-    m.inscrire({ el: mat, frame: dt => points.forEach(p => m.pas(p.s, dt)), render() {
-      points.forEach(p => { const x = p.s.x, o = m.borne(x, 0, 1); p.el.style.transform = 'scale(' + (0.42 + 0.58 * x).toFixed(3) + ')'; p.el.style.opacity = (0.13 + 0.87 * o).toFixed(3); p.el.classList.toggle('on', x > 0.6); });
-    } });
+    m.inscrire({ el: mat, frame: dt => m.pas(VP, dt), render() { mat.textContent = vNul ? '--' : f1(VP.x); } });
 
-    // ---------- Progression départ → objectif (deux ondes qui se croisent jusqu'au repère)
-    const W0 = 340, H0 = 64;
-    const onde = h('div', { class: 'pz-onde', 'aria-hidden': 'true', html: '<svg viewBox="0 0 ' + W0 + ' ' + H0 + '" preserveAspectRatio="none"><path class="o1"/><path class="o2"/><path class="reste"/><path class="rep" d="M-6 -8h12l-6 9z"/></svg>' });
-    const [o1, o2, reste, rep] = onde.querySelectorAll('path');
+    // ---------- Progression départ → objectif : barre et repère
+    const W0 = 340, H0 = 24;
+    const onde = h('div', { class: 'pz-onde', 'aria-hidden': 'true', html: '<svg viewBox="0 0 ' + W0 + ' ' + H0 + '" preserveAspectRatio="none"><path class="o1"/><path class="o2"/><path class="reste"/><circle class="rep" r="6"/></svg>' });
+    const [o1, o2, reste] = onde.querySelectorAll('path'), rep = onde.querySelector('circle');
     const P = m.ressort('doux', 0);
     let phase = 0;
     const progres = () => D.actuel === null || D.depart === D.cible ? 0 : m.borne((D.depart - D.actuel) / (D.depart - D.cible), 0.04, 1);
     m.inscrire({ el: onde, frame(dt) { m.pas(P, dt); if (!m.reduit()) phase += dt * 1.6; }, render() {
-      const xe = 8 + P.x * (W0 - 16), mid = H0 / 2, A = 15 * Math.min(1, xe / 140); // petite vague tant que la progression est courte
-      const ligne = sgn => { let d = ''; for (let x = 0; x <= xe; x += 3) { const u = xe ? x / xe : 0, env = Math.pow(Math.sin(Math.PI * Math.min(1, u * 0.5 + 0.5 * u * u)), 0.7) * Math.min(1, u * 6); d += (d ? 'L' : 'M') + x.toFixed(1) + ' ' + (mid + sgn * A * env * Math.sin(x / 19 - phase)).toFixed(2); } return d || 'M0 ' + mid; };
-      o1.setAttribute('d', ligne(1)); o2.setAttribute('d', ligne(-1));
+      const xe = 8 + P.x * (W0 - 16), mid = H0 / 2; // barre droite départ → objectif (plus de vagues)
+      o1.setAttribute('d', 'M8 ' + mid + 'H' + xe.toFixed(1)); o2.setAttribute('d', '');
       reste.setAttribute('d', 'M' + xe.toFixed(1) + ' ' + mid + 'H' + W0);
-      rep.setAttribute('transform', 'translate(' + xe.toFixed(1) + ' ' + (mid - 4) + ')');
+      rep.setAttribute('transform', 'translate(' + xe.toFixed(1) + ' ' + mid + ')');
     } });
 
     // ---------- Phrase qui roule (Word roll)
@@ -257,12 +230,16 @@
     }
     m.inscrire({ el: serieN, frame: dt => m.pas(SP, dt), render() { serieN.style.transform = 'scale(' + SP.x.toFixed(3) + ')'; } });
 
+    // ---------- Courbe interactive (graphe.js) : on glisse le doigt pour lire chaque pesée
+    const serieP = () => [{ cle: 'poids', nom: 'Poids', unite: D.u, couleur: '#f5f5f7', dec: 1, pts: D.rows.map(r => [ms(r.date), r.poids * D.k]) }];
+    const gP = window.CapGraphe ? window.CapGraphe.creer({ series: serieP(), plage: 1, hauteur: 170 }) : null;
+
     // ---------- Écran : glisse depuis la droite, cartes en cascade
     const X = m.ressort('doux', 1);
     const cartes = [
       h('section', { class: 'pz-hero' }, mat, h('p', { class: 'pz-k' }, 'Poids actuel · ' + D.u), onde),
       h('section', { class: 'pz-carte pz-coach' }, roll, objTxt),
-      h('section', { class: 'pz-carte pz-stat' }, h('div', { class: 'pz-top' }, h('div', null, lab, grand), puce), svg, h('div', { class: 'pz-rseg' }, pilule, btnsR)),
+      gP ? h('section', { class: 'pz-carte pz-stat' }, gP.el) : h('section', { class: 'pz-carte pz-stat' }, h('div', { class: 'pz-top' }, h('div', null, lab, grand), puce), svg, h('div', { class: 'pz-rseg' }, pilule, btnsR)),
       h('section', { class: 'pz-carte pz-stp' }, h('div', { class: 'pz-txt' }, h('b', null, 'Pesée du jour'), h('span', null, 'Le matin, à jeun')), h('div', { class: 'pz-ctl' }, moins, num, plus), enreg),
       h('section', { class: 'pz-carte' }, h('h2', { class: 'pz-h' }, 'Rythme'), segEl, h('div', { class: 'pz-cap' }, cap)),
       h('section', { class: 'pz-carte pz-serie' }, h('div', { class: 'pz-serie-h' }, h('span', { class: 'pz-flamme', 'aria-hidden': 'true' }), serieN), serieL, semaines)
@@ -284,6 +261,7 @@
       mots = motsRoll(); im = 0; montrerMot(mots[0], premier); planifier();
       objTxt.textContent = 'Objectif ' + f1(D.cible * D.k) + ' ' + D.u + (D.jours > 0 ? ' le ' + new Date(DATE_OBJ + 'T12:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '') + (D.actuel !== null ? ' · départ ' + f1(D.depart * D.k) + ' ' + D.u : '');
       choisirR(ir); choisirS(is < 0 ? 0 : is, !premier); dessinerSerie(!premier);
+      if (gP && !premier) gP.maj(serieP());
     }
     rafraichir(true);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { const w = vivants[vivants.length - 1]; if (w) largeur.t = w.el.offsetWidth; choisirR(ir); });
