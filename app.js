@@ -22,7 +22,7 @@
   }
   function add(el, ...cs) { cs.forEach(c => { if (c === null || c === undefined || c === false) return; if (Array.isArray(c)) c.forEach(x => add(el, x)); else el.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c))); }); }
   const PATHS = {
-    back: '<path d="M15 5l-7 7 7 7"/>', chev: '<path d="M9 5l7 7-7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', check: '<path d="M5 12.5l4.5 4.5L19 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>', arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>', chev: '<path d="M9 5l7 7-7 7"/>', plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', check: '<path d="M5 12.5l4.5 4.5L19 7"/>', close: '<path d="M6 6l12 12M18 6L6 18"/>',
     today: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>', body: '<circle cx="12" cy="5" r="2"/><path d="M6 9h12M12 9v5M9 21l3-7 3 7"/>',
     dumbbell: '<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>', wallet: '<path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1V7z"/><path d="M4 7l11-3v3M16 13.5h.01"/>', gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     scale: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9.5a4 4 0 0 1 6 0M12 9.5l1.5-1.5"/>', flame: '<path d="M12 21c4 0 6-2.7 6-6 0-4-3-6-4-9-1 2-2 3-3.5 3.5C9 8 9 6.5 9.5 5 7 7 6 10 6 15c0 3.3 2 6 6 6z"/>',
@@ -347,13 +347,6 @@
     ctx.touch = () => r.isTouched();
     return r.el;
   }
-  // Roue façon iOS (roue.js) ; repli sur la règle si le fichier manque
-  function roue(ctx, field, cfg) {
-    if (!window.CapRoue) return ruler(ctx, field, Object.assign({ step: 1, px: 16 }, cfg));
-    const r = window.CapRoue.creer(Object.assign({}, cfg, { value: ctx.A[field], onChange: v => { ctx.A[field] = v; ctx.changed(); } }));
-    ctx.touch = () => r.isTouched();
-    return r.el;
-  }
   function money(ctx, field, cfg) {
     cfg = cfg || {};
     const inp = h('input', { id: 'm-' + field, type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: cfg.ph || '0', 'aria-label': cfg.label || 'Montant en euros' });
@@ -412,7 +405,8 @@
       body: ctx => choices(ctx, 'domaines', [{ v: 'corps', t: 'Mon corps', s: 'Santé, nutrition, sport', i: 'body' }, { v: 'argent', t: 'Mon argent', s: 'Budget, épargne, projet de vie', i: 'wallet' }, { v: 'entreprise', t: 'Créer une entreprise', s: 'Trois activités adaptées à toi, plan chiffré, plan 30/60/90 jours', i: 'building' }], { multi: true }) },
     { id: 'age', sec: 'Départ', f: ['age'], q: 'Quel âge as-tu ?', lead: 'Avant 18 ans, les règles de calcul changent pour protéger ta croissance et respecter le droit du travail.', ok: A => has(A.age), touch: true,
       check: A => A.age < 13 ? 'Cap est prévu à partir de 13 ans. Pour un objectif de santé, parles-en avec ton médecin.' : null,
-      body: ctx => roue(ctx, 'age', { min: 10, max: 100, unit: 'ans', label: 'Âge', start: 18 }) },
+      saisie: { min: 10, max: 100, unit: 'ans', ph: 'Ton âge' },
+      body: ctx => ruler(ctx, 'age', { min: 10, max: 100, step: 1, unit: 'ans', label: 'Âge', start: 18, px: 16 }) },
     { id: 'tempsLibre', sec: 'Départ', f: ['tempsLibre'], q: 'Combien d’heures libres as-tu par semaine ?', lead: 'Hors cours ou travail, trajets, repas et sommeil. Sert à vérifier que ton programme tient dans ta semaine.', ok: A => has(A.tempsLibre), touch: true,
       body: ctx => ruler(ctx, 'tempsLibre', { min: 0, max: 100, step: 1, unit: 'h', label: 'Par semaine', start: 15, px: 14 }) },
     // Corps
@@ -620,27 +614,65 @@
     STEPS.forEach(s => s.init && s.init(OB.A));
     renderStep();
   }
-  // Accueil cinématographique : scène d'obsidienne, le logo révélé par la lumière, une promesse, un seul geste.
-  // Aucune liste de fonctions : la page dit ce que Cap fait pour la personne, le reste se découvre en avançant.
-  function reflet(sheen) { if (reduced() || !sheen) return; sheen.classList.remove('run'); void sheen.offsetWidth; sheen.classList.add('run'); }
   function sheenPour(L) { const s = h('span', { class: 'lg-sheen', 'aria-hidden': 'true' }); const m = L.masque(); s.style.webkitMaskImage = m; s.style.maskImage = m; return s; }
   function scene(on) { document.body.classList.toggle('scene', !!on); }
-  function renderWelcome() {
-    const L = window.CapLogo;
-    scene(true);
-    const hero = h('button', { class: 'wl-hero-mark', type: 'button', 'aria-label': 'Cap', html: L.mark({ size: 168, mode: 'dark', cls: 'wl-big' }) });
-    const sheen = sheenPour(L); hero.appendChild(sheen);
-    hero.addEventListener('click', () => { reflet(sheen); if (window.CapSon) window.CapSon.jouer('selection'); });
-    const sk = sparkle('Commencer', () => { if (window.CapSon) window.CapSon.jouer('ouverture'); OB.welcome = false; OB.dir = 1; renderStep(); });
+  // ================================================================ Questionnaire façon conversation
+  // D'après le modèle « Bienvenue » (useprocess.xyz) : fond noir, les questions passées restent en haut, cochées, avec
+  // la réponse en bulle ; la question du moment, en grand, arrive mot par mot ; on répond tout en bas (champ ou pastilles).
+  // La même racine reste en place d'une question à l'autre : seules les parties qui changent bougent (transform,
+  // opacity), jamais un rechargement complet de l'écran.
+  const FX_E = 'cubic-bezier(.22,1,.36,1)';
+  const FX_ROULE = [['flame', 'Calories du jour', '#ffa36b'], ['scan', 'Scan des repas', '#8ec5ff'], ['chart', 'Courbe de poids', '#6fe0b0'], ['dumbbell', 'Séances sur mesure', '#c9b6ff'], ['drop', 'Eau', '#7cc4ff'], ['heart', 'Récupération', '#5fe39a'], ['bolt', 'Énergie', '#ffd36b']];
+  const FX_SUITE = ['Merci.', 'Noté.', 'Parfait.', 'Très bien.', 'D’accord.'];
+  function fxMots(txt, i0, cls) { let i = i0 || 0; return h('span', { class: cls || null, 'aria-hidden': 'true' }, txt.split(' ').map(m => h('span', { class: 'fx-m', style: '--i:' + (i++) }, m + ' '))); }
+  function fxRacine() {
+    let r = $app.querySelector(':scope > .fx');
+    if (r) return r;
     $app.textContent = '';
-    $app.append(h('div', { class: 'ob wl' },
-      h('div', { class: 'wl-brand', html: L.wordmark({ markSize: 22, mode: 'dark', color: 'var(--ink)' }) }),
-      h('div', { class: 'wl-stage' }, h('span', { class: 'wl-halo', 'aria-hidden': 'true' }), hero),
-      h('h1', { class: 'wl-title' }, 'Ta prochaine version commence ici.'),
-      h('p', { class: 'wl-sub' }, 'Un plan construit autour de toi : ton corps, ce que tu manges, ton rythme.'),
-      h('div', { class: 'ob-bar' }, h('div', { class: 'in wl-cta' }, sk.el, h('p', { class: 'foot wl-foot' }, 'Environ 3 minutes. Tes réponses restent privées.')))));
+    r = h('div', { class: 'fx' }, h('div', { class: 'fx-lueur', 'aria-hidden': 'true' }), h('header', { class: 'fx-top' }),
+      h('div', { class: 'fx-fil' }, h('ol', { class: 'fx-hist', 'aria-label': 'Tes réponses' }), h('div', { class: 'fx-q' })), h('div', { class: 'fx-bas' }));
+    $app.append(r); return r;
+  }
+  function fxSaisie(inp, envoyer, valide) {
+    const btn = h('button', { class: 'fx-envoi', type: 'button', 'aria-label': 'Valider' }, icon('arrow'));
+    const maj = () => { btn.disabled = !valide(); };
+    inp.addEventListener('input', maj);
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (valide()) envoyer(); } });
+    btn.addEventListener('click', () => { if (valide()) envoyer(); });
+    maj();
+    return { el: h('div', { class: 'fx-pilule' }, inp, btn), maj };
+  }
+  // Liste qui défile seule en haut de l'accueil : l'élément du centre est net, les voisins s'estompent et se floutent
+  function fxRouler(roule, items) {
+    let c = 0; const n = items.length;
+    const placer = () => items.forEach((it, i) => {
+      let d = ((i - c) % n + n) % n; if (d > n / 2) d -= n; const a = Math.abs(d);
+      it.style.transform = 'translateY(' + (d * 36) + 'px) scale(' + (1 - Math.min(a, 3) * 0.08).toFixed(2) + ')';
+      it.style.opacity = a > 2.5 ? '0' : a < 0.5 ? '1' : String(Math.max(0, 0.4 - (a - 1) * 0.22).toFixed(2));
+      it.style.filter = a < 0.5 ? 'blur(0px)' : 'blur(' + (a * 1.2).toFixed(1) + 'px)';
+      it.classList.toggle('on', a < 0.5);
+    });
+    placer();
+    if (reduced()) return;
+    const t = setInterval(() => { if (!roule.isConnected) { clearInterval(t); return; } c++; placer(); }, 1900);
+  }
+  function renderWelcome() {
+    scene(false);
+    const r = fxRacine(); r.className = 'fx fx-accueil';
+    const top = r.querySelector('.fx-top'), hist = r.querySelector('.fx-hist'), q = r.querySelector('.fx-q'), bas = r.querySelector('.fx-bas');
+    const items = FX_ROULE.map(x => h('div', { class: 'fx-ri', style: '--c:' + x[2] }, icon(x[0]), h('span', null, x[1])));
+    const roule = h('div', { class: 'fx-roule', 'aria-hidden': 'true' }, items);
+    top.textContent = ''; top.append(roule); hist.textContent = '';
+    fxRouler(roule, items);
+    q.textContent = '';
+    q.append(h('h1', { class: 'fx-titre', 'aria-label': 'Salut, comment tu t’appelles ?' }, fxMots('Salut,', 0), h('br'), fxMots('comment tu t’appelles ?', 2)));
+    const inp = h('input', { class: 'fx-champ', type: 'text', autocomplete: 'given-name', autocapitalize: 'words', enterkeyhint: 'next', maxlength: '30', placeholder: 'Ton prénom', 'aria-label': 'Ton prénom' });
+    inp.value = OB.A.prenom || '';
+    const go = () => { OB.A.prenom = inp.value.trim().replace(/\s+/g, ' ').slice(0, 30) || null; if (window.CapSon) window.CapSon.jouer('ouverture'); OB.welcome = false; OB.dir = 1; renderStep(); };
+    const sa = fxSaisie(inp, go, () => !!inp.value.trim());
+    bas.textContent = '';
+    bas.append(h('div', { class: 'fx-entre', style: 'animation-delay:.45s' }, sa.el), h('button', { class: 'fx-lien fx-entre', style: 'animation-delay:.55s', type: 'button', onclick: () => { inp.value = ''; go(); } }, 'Continuer sans prénom'));
     window.scrollTo(0, 0);
-    setTimeout(() => reflet(sheen), 650);
   }
   // Introduction : sur fond d'obsidienne, le logo est d'abord invisible (noir sur noir) ; une lumière le balaie,
   // la matière apparaît (céramique et aluminium), le mot se pose, puis l'appli. Au plus toutes les 12 h, ~1,5 s,
@@ -672,34 +704,113 @@
     if (OB.lastSec && OB.lastSec !== s.sec && OB.dir > 0) if (window.CapSon) window.CapSon.jouer('etape');
     OB.lastSec = s.sec;
     store.set('cap-draft', { A: OB.A, idx: OB.idx });
+    // le fil ne garde que les questions situées avant celle-ci (retour, pastille touchée, retour depuis le bilan)
+    OB.fil = (OB.fil || []).filter(x => { const j = vs.findIndex(v => v.id === x.id); return j >= 0 && j < OB.idx; });
     const ctx = makeCtx(s);
-    const sk = s.id === 'plan' && !OB.returnTo ? sparkle(s.cta, () => ctx.next()) : null;
-    const nextBtn = sk ? sk.btn : h('button', { class: 'btn', type: 'button', onclick: () => ctx.next() }, OB.returnTo ? 'Revenir au bilan' : (s.cta || 'Continuer'));
-    const skipBtn = s.optional ? h('button', { class: 'btn text', type: 'button', onclick: () => { s.f.forEach(f => { OB.A[f] = null; }); ctx.next(true); } }, 'Passer') : null;
-    const err = h('div', { class: 'err', role: 'alert', style: 'text-align:center' });
-    ctx.refreshCta = () => {
+    const r = fxRacine();
+    const depuisAccueil = r.classList.contains('fx-accueil');
+    const top = r.querySelector('.fx-top'), fil = r.querySelector('.fx-fil'), hist = r.querySelector('.fx-hist'), bas = r.querySelector('.fx-bas');
+    const vieux = r.querySelector('.fx-q'), vieuxT = vieux && vieux.querySelector('.fx-titre');
+    const rectV = vieuxT ? vieuxT.getBoundingClientRect() : null;
+    const avant = new Map([...hist.children].map(li => [li, li.getBoundingClientRect().top]));
+    r.className = 'fx' + (s.id === 'bilan' || s.id === 'plan' ? ' fx-fin' : '');
+
+    // Haut : retour + réponses déjà données (toucher une pastille y revient)
+    top.textContent = '';
+    const back = h('button', { class: 'fx-rond', type: 'button', 'aria-label': 'Question précédente', onclick: () => ctx.prev() }, icon('back'));
+    back.hidden = OB.idx === 0 && !!OB.only && !OB.returnTo;
+    const chips = h('div', { class: 'fx-chips' }, OB.fil.filter(x => x.a).map(x => h('button', { class: 'fx-chip', type: 'button', 'data-id': x.id, 'aria-label': 'Modifier : ' + x.q, onclick: () => ctx.revenir(x.id) }, x.a)));
+    top.append(back, chips);
+    requestAnimationFrame(() => { chips.scrollLeft = chips.scrollWidth; });
+
+    // Fil : questions passées, cochées, réponse en bulle (les lignes déjà là restent en place)
+    const deja = new Map([...hist.children].map(li => [li.dataset.id, li]));
+    const garder = new Set(OB.fil.map(x => x.id));
+    deja.forEach((li, id) => { if (!garder.has(id)) li.remove(); });
+    const nouveaux = [];
+    OB.fil.forEach(x => {
+      let li = deja.get(x.id);
+      if (li && li.dataset.a !== x.a) { li.remove(); li = null; }
+      if (!li) { li = h('li', { 'data-id': x.id, 'data-a': x.a }, h('p', null, h('span', { class: 'fx-coche' }, icon('check')), x.q), x.a ? h('span', { class: 'fx-bulle' }, x.a) : null); nouveaux.push(li); }
+      hist.appendChild(li);
+    });
+
+    // Question du moment
+    const nom = OB.A.prenom;
+    const suivante = vs[OB.idx + 1];
+    const pre = OB.only || s.id === 'plan' ? '' : s.id === 'bilan' ? (nom ? 'C’est tout, ' + nom + '.' : 'C’est tout.')
+      : OB.idx === 0 ? (nom ? 'Enchanté, ' + nom + '.' : 'Enchanté.')
+      : suivante && suivante.id === 'bilan' ? 'Dernière question' + (nom ? ', ' + nom : '') + '.'
+      : FX_SUITE[OB.fil.length % FX_SUITE.length];
+    const q = h('div', { class: 'fx-q' });
+    const nbPre = pre ? pre.split(' ').length : 0, nbMots = nbPre + s.q.split(' ').length;
+    const titre = h('h1', { class: 'fx-titre', 'aria-label': (pre ? pre + ' ' : '') + s.q }, pre ? fxMots(pre, 0, 'fx-pre') : null, pre ? h('br') : null, fxMots(s.q, nbPre));
+    const marque = window.CapLogo ? h('span', { class: 'fx-marque', 'aria-hidden': 'true', html: window.CapLogo.mark({ size: 30, mode: 'dark' }) }) : null;
+    const pq = pourquoiQuestion(s);
+    const aide = (s.lead || pq) && s.id !== 'plan' && s.id !== 'bilan' ? h('details', { class: 'fx-aide' }, h('summary', null, 'Pourquoi cette question ?'), s.lead ? h('p', null, s.lead) : null, pq ? [...pq.querySelectorAll('p')] : null) : null;
+    const delai = Math.min(760, 140 + nbMots * 42);
+
+    const err = h('div', { class: 'fx-err', role: 'alert' });
+    const nextBtn = h('button', { class: 'btn fx-btn', type: 'button', onclick: () => ctx.next() }, OB.returnTo ? 'Revenir au bilan' : (s.cta || 'Continuer'));
+    const etat = () => {
       const msg = s.check ? s.check(OB.A) : null;
       const vErr = s.f.map(f => E.valider(f, OB.A[f])).filter(Boolean)[0];
       const okTouch = !s.touch || ctx.touch === undefined || ctx.touch() || has(OB.A[s.f[0]]);
-      err.textContent = msg || vErr || '';
-      nextBtn.disabled = !s.ok(OB.A) || !!msg || !!vErr || !okTouch;
+      return { ok: s.ok(OB.A) && !msg && !vErr && okTouch, msg: msg || vErr || '' };
     };
-    const content = h('div', { class: 'content' }, s.body(ctx));
-    const back = h('button', { class: 'round glass press', type: 'button', 'aria-label': 'Question précédente', onclick: () => ctx.prev() }, icon('back'));
-    back.hidden = (OB.idx === 0 && !OB.returnTo) || s.auto;
-    const shownSteps = vs.filter(x => !x.auto).length;
-    const top = h('div', { class: 'ob-top' }, back, h('div', { class: 'prog' }, h('div', { class: 'track', role: 'progressbar', 'aria-valuemin': 1, 'aria-valuemax': shownSteps, 'aria-valuenow': Math.min(OB.idx + 1, shownSteps) }, h('i', { style: 'width:' + Math.round(Math.min(OB.idx + 1, shownSteps) / shownSteps * 100) + '%' })), h('small', null, s.auto ? '' : s.sec + ' · ' + Math.min(OB.idx + 1, shownSteps) + ' sur ' + shownSteps)));
-    const fil = (OB.fil || []).slice(-2);
-    const stage = h('div', { class: 'stage fil-on ' + (OB.dir > 0 ? 'monte' : 'descend') },
-      fil.length && !s.auto ? h('div', { class: 'ob-fil', 'aria-hidden': 'true' }, fil.map((x, i) => h('div', { class: 'ob-fil-l', style: '--k:' + (fil.length - 1 - i) }, h('p', null, x.q), x.a ? h('span', { class: 'ob-fil-a' }, x.a) : null))) : null,
-      OB.intro && OB.idx === 0 ? h('div', { class: 'note tint' }, OB.intro) : null,
-      s.q && !s.auto ? h('h1', { class: 'ob-q', 'aria-label': s.q }, s.q.split(' ').map((m, i) => h('span', { class: 'ob-m', 'aria-hidden': 'true', style: '--i:' + i }, m + ' '))) : null, s.lead ? h('p', { class: 'lead' }, s.lead) : null, pourquoiQuestion(s), content);
-    const bar = h('div', { class: 'ob-bar' }, h('div', { class: 'in glass' }, err, sk ? sk.el : nextBtn, skipBtn));
-    bar.hidden = !!s.auto;
-    $app.textContent = '';
-    $app.append(h('div', { class: 'ob' }, top, stage), bar);
+    let saisie = null, corps = null, unique = false;
+    if (s.saisie && !OB.returnTo) {
+      // Saisie au clavier numérique, comme dans le modèle (« 23 » puis la flèche)
+      const cfg = s.saisie, f = s.f[0];
+      const inp = h('input', { class: 'fx-champ', type: 'text', inputmode: 'numeric', pattern: '[0-9]*', maxlength: '3', autocomplete: 'off', enterkeyhint: 'next', placeholder: cfg.ph, 'aria-label': s.q });
+      if (has(OB.A[f])) inp.value = String(OB.A[f]);
+      inp.addEventListener('input', () => {
+        inp.value = inp.value.replace(/\D/g, '');
+        const x = inp.value ? parseInt(inp.value, 10) : null;
+        OB.A[f] = x !== null && x >= cfg.min && x <= cfg.max ? x : null; ctx.changed();
+        if (inp.value.length >= 2 && OB.A[f] === null) err.textContent = 'Entre un nombre entre ' + cfg.min + ' et ' + cfg.max + '.';
+      });
+      saisie = fxSaisie(inp, () => ctx.next(), () => etat().ok);
+      ctx.focus = () => { try { inp.focus({ preventScroll: true }); } catch (e) {} };
+    } else {
+      corps = h('div', { class: 'fx-corps' }, s.body(ctx));
+      corps.querySelectorAll('[role=radiogroup], [role=group]').forEach(g => { if (g.querySelector('.choice') && !g.querySelector('.choice small')) g.classList.add('fx-grille'); });
+      // Choix unique : toucher une pastille suffit, la question suivante arrive
+      unique = !OB.returnTo && !!corps.querySelector('[role=radiogroup] .choice') && !corps.querySelector('.ruler, input, [role=group]');
+      if (unique) corps.addEventListener('click', e => {
+        if (!e.target.closest('.choice')) return;
+        clearTimeout(OB._auto);
+        OB._auto = setTimeout(() => { if (OB && r.isConnected && q.isConnected && etat().ok) ctx.next(); }, 340);
+      });
+    }
+    ctx.refreshCta = () => { const e = etat(); err.textContent = e.msg; nextBtn.disabled = !e.ok; if (saisie) saisie.maj(); };
+    add(q, marque, titre, aide, corps);
+    if (vieux) vieux.replaceWith(q); else fil.appendChild(q);
+
+    bas.textContent = '';
+    const skipBtn = s.optional ? h('button', { class: 'fx-lien', type: 'button', onclick: () => { s.f.forEach(f => { OB.A[f] = null; }); ctx.next(true); } }, 'Passer') : null;
+    add(bas, err, saisie ? saisie.el : unique ? null : nextBtn, skipBtn);
     ctx.refreshCta();
-    window.scrollTo(0, 0);
+    if (s.saisie && OB.A[s.f[0]] === null) err.textContent = '';
+
+    // Mouvements : le fil glisse vers le haut, l'ancienne question s'envole et s'efface, la nouvelle arrive mot par mot
+    // question trop haute pour l'écran : on la montre depuis son titre ; sinon le fil reste collé en bas
+    fil.scrollTop = q.offsetHeight > fil.clientHeight - 20 ? Math.max(0, q.offsetTop - 12) : fil.scrollHeight;
+    if (!reduced()) {
+      avant.forEach((y, li) => { if (!li.isConnected) return; const d = y - li.getBoundingClientRect().top; if (Math.abs(d) > 1) li.animate([{ transform: 'translateY(' + d + 'px)' }, { transform: 'none' }], { duration: 620, easing: FX_E }); });
+      nouveaux.forEach((li, i) => { li.animate([{ opacity: 0, transform: 'translateY(' + (OB.dir > 0 ? 26 : -12) + 'px)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], { duration: 620, delay: 60 + i * 40, easing: FX_E, fill: 'backwards' });
+        const b = li.querySelector('.fx-bulle'); if (b) b.animate([{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 220 + i * 40, easing: FX_E, fill: 'backwards' }); });
+      if (rectV && vieuxT) {
+        const g = vieuxT.cloneNode(true); g.classList.add('fx-fantome');
+        g.style.cssText = 'left:' + rectV.left + 'px;top:' + rectV.top + 'px;width:' + rectV.width + 'px';
+        r.appendChild(g);
+        g.animate([{ opacity: 1, transform: 'none', filter: 'blur(0px)' }, { opacity: 0, transform: 'translateY(' + (OB.dir > 0 ? -46 : 40) + 'px) scale(' + (OB.dir > 0 ? .9 : 1.04) + ')', filter: 'blur(8px)' }], { duration: 380, easing: FX_E, fill: 'forwards' }).onfinish = () => g.remove();
+      }
+      [aide, corps].concat([...bas.children]).forEach((el, i) => { if (el) el.animate([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: delai + i * 50, easing: FX_E, fill: 'backwards' }); });
+      if (marque) marque.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 520, delay: 40, easing: FX_E, fill: 'backwards' });
+      if (depuisAccueil) top.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400, easing: FX_E });
+    }
+    if (ctx.focus && OB.dir > 0) setTimeout(() => { if (q.isConnected && document.activeElement === document.body) ctx.focus(); }, delai);
   }
   // « Pourquoi cette question ? » : l'utilité déclarée dans le registre des questions (matrice.js), vérifiée par les tests.
   function pourquoiQuestion(s) {
@@ -708,21 +819,21 @@
     if (!q || !q.utilite) return null;
     return h('details', { class: 'ob-pq' }, h('summary', null, 'Pourquoi cette question ?'), h('p', null, q.utilite), s.optional ? h('p', { class: 'foot muted' }, 'Facultatif : tu peux passer, Cap utilisera une hypothèse prudente et te le dira.') : null);
   }
-  // Fil de la conversation : la question qu'on quitte et sa réponse montent, s'estompent et se floutent (lu dans la page)
+  // Réponse donnée, gardée dans le fil (bulle) et en pastille en haut
   function noterFil(s, passe) {
     if (!s.q || s.auto || s.id === 'bilan' || s.id === 'plan') return;
     let a = '';
     if (passe) a = 'Passé';
+    else if (s.saisie) a = has(OB.A[s.f[0]]) ? OB.A[s.f[0]] + ' ' + s.saisie.unit : '';
     else {
-      const ch = [...$app.querySelectorAll('.choice[aria-checked="true"] .ct')].map(x => (x.firstChild ? x.firstChild.textContent : x.textContent).trim());
-      const roueV = $app.querySelector('.roue-n.on'), regle = $app.querySelector('.ruler-value .big');
-      const champ = [...$app.querySelectorAll('.stage input[type="text"], .stage input:not([type]), .stage textarea')].map(x => x.value.trim()).filter(Boolean);
+      const ch = [...$app.querySelectorAll('.fx-q .choice[aria-checked="true"] .ct')].map(x => (x.firstChild ? x.firstChild.textContent : x.textContent).trim());
+      const regle = $app.querySelector('.fx-q .ruler-value .big');
+      const champ = [...$app.querySelectorAll('.fx-q input[type="text"], .fx-q input:not([type]), .fx-q textarea')].map(x => x.value.trim()).filter(Boolean);
       if (ch.length) a = ch.slice(0, 2).join(', ') + (ch.length > 2 ? ' +' + (ch.length - 2) : '');
-      else if (roueV) a = roueV.textContent + ' ' + ($app.querySelector('.roue-u') || {}).textContent;
       else if (regle) a = [...regle.children].map(x => x.textContent.trim()).join(' ');
-      else if (champ.length) a = champ[0] + ($app.querySelector('.money') ? ' €' : '');
+      else if (champ.length) a = champ[0] + ($app.querySelector('.fx-q .money') ? ' €' : '');
     }
-    OB.fil = (OB.fil || []).concat({ q: s.q, a: a.slice(0, 40) }).slice(-4);
+    OB.fil = (OB.fil || []).filter(x => x.id !== s.id).concat({ id: s.id, q: s.q, a: a.slice(0, 40) });
   }
   function makeCtx(s) {
     const ctx = {
@@ -734,8 +845,9 @@
         if (s.id === 'bilan' && !OB.only) { revelation(OB.A, () => { OB.idx++; OB.dir = 1; renderStep(); }); return; }
         noterFil(s, skipped); OB.idx++; OB.dir = 1; renderStep();
       },
-      prev() { if (OB.fil) OB.fil.pop(); if (OB.returnTo) { const vs = visibleSteps(OB.A, OB.only); OB.idx = vs.findIndex(x => x.id === OB.returnTo); OB.returnTo = null; } else OB.idx--; OB.dir = -1; renderStep(); },
-      goto(id, fromBilan) { OB.fil = []; const vs = visibleSteps(OB.A, OB.only); const i = vs.findIndex(x => x.id === id); if (i < 0) return; if (fromBilan || s.id === 'faisabilite') OB.returnTo = s.id; OB.idx = i; OB.dir = -1; renderStep(); },
+      prev() { if (OB.returnTo) { const vs = visibleSteps(OB.A, OB.only); OB.idx = vs.findIndex(x => x.id === OB.returnTo); OB.returnTo = null; } else if (OB.idx === 0 && !OB.only) { OB.welcome = true; } else OB.idx--; OB.dir = -1; renderStep(); },
+      revenir(id) { const vs = visibleSteps(OB.A, OB.only); const i = vs.findIndex(x => x.id === id); if (i < 0) return; OB.returnTo = null; OB.idx = i; OB.dir = -1; renderStep(); },
+      goto(id, fromBilan) { const vs = visibleSteps(OB.A, OB.only); const i = vs.findIndex(x => x.id === id); if (i < 0) return; if (fromBilan || s.id === 'faisabilite') OB.returnTo = s.id; OB.idx = i; OB.dir = -1; renderStep(); },
       finish: () => finishOnboarding(),
       rerender: () => renderStep()
     };
@@ -764,29 +876,24 @@
   }
   function revelation(A, suite) {
     const et = etapesRevelation(A);
-    scene(true);
-    const L = window.CapLogo;
+    scene(false);
+    const r = fxRacine(); r.className = 'fx fx-fin fx-rv';
+    const top = r.querySelector('.fx-top'), bas = r.querySelector('.fx-bas');
+    top.textContent = '';
     const liste = h('ol', { class: 'rv-list' });
     let i = 0, fini = false, timer = null;
-    const poser = () => {
-      if (i >= et.length) { termine(); return; }
-      const e = et[i++];
-      liste.append(h('li', { class: 'rv-item' + (e.alerte ? ' alerte' : '') }, h('b', null, e.t), h('span', null, e.r)));
-      timer = setTimeout(poser, 380);
-    };
-    const titre = h('h1', { class: 'rv-title', 'aria-live': 'polite' }, 'Ton plan se construit.');
-    const btn = h('button', { class: 'btn rv-go', type: 'button', disabled: true, onclick: () => { scene(false); suite(); } }, 'Voir mon plan');
-    const termine = () => { if (fini) return; fini = true; clearTimeout(timer); while (i < et.length) { const e = et[i++]; liste.append(h('li', { class: 'rv-item' + (e.alerte ? ' alerte' : '') }, h('b', null, e.t), h('span', null, e.r))); } btn.disabled = false; titre.textContent = 'Ton plan est prêt.'; if (window.CapSon) window.CapSon.jouer('programme'); };
-    $app.textContent = '';
-    const page = h('div', { class: 'ob rv', onclick: e => { if (e.target !== btn) termine(); } },
-      h('div', { class: 'rv-mark', 'aria-hidden': 'true', html: L.mark({ size: 56, mode: 'dark' }) }),
-      titre,
-      h('p', { class: 'rv-sub' }, 'Ce que Cap vient de calculer à partir de tes réponses :'),
-      liste,
-      h('div', { class: 'ob-bar' }, h('div', { class: 'in wl-cta' }, btn)));
-    $app.append(page);
+    const ligne = e => { const li = h('li', { class: 'rv-item' + (e.alerte ? ' alerte' : '') }, h('span', { class: 'fx-coche' }, icon('check')), h('div', null, h('b', null, e.t), h('span', null, e.r))); liste.append(li); return li; };
+    const poser = () => { if (i >= et.length) { termine(); return; } ligne(et[i++]); timer = setTimeout(poser, 520); };
+    const titre = h('h1', { class: 'fx-titre', 'aria-live': 'polite' }, fxMots('Ton plan se construit.', 0));
+    const btn = h('button', { class: 'btn fx-btn rv-go', type: 'button', disabled: true, onclick: () => suite() }, 'Voir mon plan');
+    const termine = () => { if (fini) return; fini = true; clearTimeout(timer); while (i < et.length) ligne(et[i++]); btn.disabled = false; titre.textContent = 'Ton plan est prêt.'; if (window.CapSon) window.CapSon.jouer('programme'); };
+    const q = h('div', { class: 'fx-q rv', onclick: e => { if (e.target !== btn) termine(); } },
+      window.CapLogo ? h('span', { class: 'fx-marque', 'aria-hidden': 'true', html: window.CapLogo.mark({ size: 30, mode: 'dark' }) }) : null,
+      titre, h('p', { class: 'fx-sous' }, 'Ce que Cap vient de calculer à partir de tes réponses.'), liste);
+    const vieux = r.querySelector('.fx-q'); if (vieux) vieux.replaceWith(q); else r.querySelector('.fx-fil').appendChild(q);
+    bas.textContent = ''; bas.append(btn);
     window.scrollTo(0, 0);
-    if (reduced()) termine(); else poser();
+    if (reduced()) termine(); else timer = setTimeout(poser, 700);
   }
   async function finishOnboarding() {
     const A = Object.assign({}, OB.A); delete A._dom;
