@@ -1,0 +1,159 @@
+/* Cap — page Effort (effort.js), d'après le modèle « Effort » : noir profond, cartes en verre sombre
+   avec une trame de points dans le coin, bleu iOS pour l'effort, violet pour les calories. */
+.ef {
+  --bg: #111215; --card: #1a1b1f; --card2: #222328; --bord: rgba(255,255,255,.075); --tx: #f5f5f7; --mu: #8e8e93; --mu2: #636366;
+  --bleu: #0a84ff; --vert: #30d158; --rouge: #ff453a; --violet: #7b5cff;
+  position: fixed; inset: 0; z-index: 70; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  background: var(--bg); color: var(--tx); color-scheme: dark; letter-spacing: -.01em;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Cap", Inter, "Helvetica Neue", Arial, sans-serif;
+  will-change: transform; transform: translateX(100%);
+}
+body.ef-ouvert .scrim { z-index: 80; background: rgba(0,0,0,.5); }
+body.ef-ouvert .scrim .sheet { background: #1c1d21; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.ef button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+.ef svg.i { width: 20px; height: 20px; }
+
+/* En-tête : retour, « Aujourd'hui ▾ », fermer */
+.ef-barre { position: sticky; top: 0; z-index: 3; display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 8px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 18px 12px; background: linear-gradient(var(--bg) 55%, rgba(17,18,21,0)); }
+.ef-rond { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; border: 1px solid rgba(255,255,255,.08);
+  background: radial-gradient(120% 120% at 30% 20%, #3a3b40, #222328 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 6px 16px rgba(0,0,0,.4); }
+.ef-rond svg.i { width: 19px; height: 19px; stroke-width: 2.3; }
+.ef-x { opacity: .8; }
+.ef-jour { justify-self: center; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 10px; border: 0; background: none; cursor: pointer; font-size: 16px; font-weight: 600; }
+.ef-ical svg { display: block; width: 18px; height: 18px; fill: none; stroke: #d1d1d6; stroke-width: 1.9; stroke-linecap: round; }
+.ef-ical .pl { fill: #d1d1d6; stroke: none; }
+.ef-chev svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; display: block; opacity: .85; }
+
+.ef-corps { display: flex; flex-direction: column; gap: 14px; padding: 0 18px calc(36px + env(safe-area-inset-bottom, 0px)); max-width: 520px; margin: 0 auto; }
+.ef-corps > *, .ef-zone > * { will-change: transform, opacity; }
+.ef-zone { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+
+/* Score en points + ondes */
+.ef-hero { display: flex; flex-direction: column; align-items: center; padding: 22px 0 0; }
+.ef-mat { display: flex; gap: 12px; min-height: 84px; }
+.ef-g { display: grid; grid-template-columns: repeat(5, 8px); grid-auto-rows: 8px; gap: 4px; }
+.ef-g i { display: block; border-radius: 50%; background: #f2f2f5; box-shadow: 0 0 6px rgba(255,255,255,.35); will-change: transform, opacity; }
+.ef-lbl { margin: 18px 0 0; font-size: 11.5px; font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: #a1a1a6; }
+.ef-onde { width: calc(100% + 36px); margin: 14px -18px 0; height: 64px; }
+.ef-onde svg { width: 100%; height: 100%; overflow: visible; display: block; }
+.ef-onde .base { fill: none; stroke: rgba(255,255,255,.1); stroke-width: 1; }
+.ef-onde .o1, .ef-onde .o2 { fill: none; stroke: url(#ef-go); stroke-width: 2.2; stroke-linecap: round; }
+.ef-onde .o2 { stroke-width: 1.6; opacity: .6; }
+.ef-onde .reste { fill: none; stroke: url(#ef-gr); stroke-width: 1.6; }
+.ef-onde .rep { fill: #8cc8ff; }
+
+/* Cartes */
+.ef-carte { position: relative; overflow: hidden; border-radius: 22px; padding: 14px 14px 16px; background: var(--card); border: 1px solid var(--bord);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+.ef-carte::before { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background-image: radial-gradient(rgba(255,255,255,.11) .8px, transparent 1.1px); background-size: 5px 5px;
+  -webkit-mask-image: radial-gradient(85% 75% at 100% 0%, #000 0%, rgba(0,0,0,.35) 45%, transparent 75%); mask-image: radial-gradient(85% 75% at 100% 0%, #000 0%, rgba(0,0,0,.35) 45%, transparent 75%); }
+.ef-carte > * { position: relative; }
+.ef-k { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--mu); font-size: 14.5px; font-weight: 500; }
+.ef-k svg.i { width: 18px; height: 18px; color: #c7c7cc; flex: none; }
+.ef-v { display: block; margin-top: 8px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ef-s { display: block; margin-top: 3px; color: var(--mu); font-size: 12.5px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ef-s.up { color: var(--vert); } .ef-s.down { color: var(--rouge); }
+
+/* Coach */
+.ef-coach { margin-top: 16px; border-radius: 26px; padding: 16px 16px 12px; background: linear-gradient(180deg, #26272c 0%, #1b1c20 60%, #18191c 100%);
+  border-color: rgba(255,255,255,.1); box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 18px 40px rgba(0,0,0,.45); }
+.ef-coach::before { display: none; }
+.ef-coach-t { margin: 0; font-size: 15px; line-height: 1.38; color: #f2f2f5; }
+.ef-demande-l { display: flex; align-items: center; gap: 10px; margin-top: 18px; }
+.ef-demande { flex: 1; min-width: 0; height: 40px; border: 0; background: none; color: var(--tx); font-family: inherit; font-size: 16px; font-weight: 400; outline: none; padding: 0; }
+.ef-demande::placeholder { color: #545458; }
+.ef-plus { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; cursor: pointer; border: 1px solid rgba(255,255,255,.1);
+  background: radial-gradient(120% 120% at 30% 20%, #4a4b50, #2a2b30 70%); box-shadow: inset 0 1px 0 rgba(255,255,255,.14); }
+.ef-plus svg.i { width: 18px; height: 18px; stroke-width: 2.4; }
+
+/* Zones cardiaques */
+.ef-zones { padding-bottom: 14px; }
+.ef-z-t { margin-left: auto; width: 34px; height: 24px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.ef-z-t i { display: block; width: 20px; height: 2px; border-radius: 1px; background: #e5e5ea; }
+.ef-z-l { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.ef-z { display: grid; grid-template-columns: 24px 1fr 30px; align-items: center; gap: 6px; font-size: 11px; color: var(--mu); }
+.ef-z i { display: block; height: 7px; border-radius: 4px; background: rgba(255,255,255,.07); }
+.ef-z b { text-align: right; font-weight: 400; color: #aeaeb2; }
+.ef-z-n { margin: 6px 0 0; font-size: 11.5px; color: var(--mu2); }
+
+/* Minutes actives / calories */
+.ef-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ef-duo-c { display: flex; flex-direction: column; min-height: 196px; }
+.ef-grand { display: block; margin-top: 12px; font-size: 25px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ef-grand small { font-size: inherit; font-weight: inherit; }
+.ef-barres { display: flex; align-items: flex-end; gap: 4px; height: 58px; margin-top: auto; padding-top: 14px; }
+.ef-barres i { flex: 1; height: 100%; border-radius: 4px; background: #3a3a3e; transform-origin: bottom; transform: scaleY(0); }
+.ef-barres i.cur { background: var(--bleu); box-shadow: 0 0 12px rgba(10,132,255,.45); }
+.ef-duo-c > .ef-s { margin-top: 8px; color: #aeaeb2; font-size: 11.5px; }
+.ef-fil { --k: 0; position: relative; display: block; height: 14px; margin: 26px -14px 0; }
+.ef-fil-p { position: absolute; left: 0; top: 6px; height: 3px; width: calc(var(--k) * (100% - 18px) + 4px); border-radius: 0 2px 2px 0;
+  background: linear-gradient(90deg, rgba(123,92,255,.25), #7b5cff 60%, #9a83ff); box-shadow: 0 0 10px rgba(123,92,255,.55); }
+.ef-knob { position: absolute; top: 0; left: calc(var(--k) * (100% - 18px)); width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.ef-kcal-b { margin-top: auto; padding-top: 18px; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.ef-kcal-b span { color: var(--mu); } .ef-kcal-b b { font-weight: 500; color: #e5e5ea; }
+
+/* Petites cartes */
+.ef-grille { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ef-petite { padding: 12px 12px 13px; border-radius: 18px; min-width: 0; }
+.ef-petite .ef-k { font-size: 13.5px; }
+.ef-petite .ef-k svg.i { width: 17px; height: 17px; }
+
+/* Rapport */
+.ef-rapport { display: flex; align-items: center; gap: 12px; padding: 14px; }
+.ef-rap-t { flex: 1; min-width: 0; }
+.ef-rap-t p { margin: 6px 0 0; font-size: 14px; line-height: 1.35; color: #e5e5ea; }
+.ef-rap-b { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
+  background: radial-gradient(120% 120% at 30% 25%, #9b86ff, #6a4cf0 70%); box-shadow: 0 8px 22px rgba(106,76,240,.5), inset 0 1px 0 rgba(255,255,255,.3); }
+.ef-rap-b svg { width: 24px; height: 24px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+/* 30 derniers jours */
+.ef-30 { padding: 14px 12px 10px; background: #18191d; }
+.ef-30::before { display: none; }
+.ef-30 .ef-k { font-size: 14px; color: #c7c7cc; font-weight: 500; }
+.ef-30-g svg { display: block; width: 100%; height: auto; margin-top: 8px; overflow: visible; }
+.ef-30-g .gl { stroke: rgba(255,255,255,.1); stroke-width: 1; fill: none; }
+.ef-30-g text { fill: var(--mu); font-size: 9px; text-anchor: end; font-family: inherit; }
+.ef-30-g .ln { fill: none; stroke: var(--bleu); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 4px rgba(10,132,255,.5)); }
+
+/* Rapport (feuille) */
+.ef-r { display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: rgba(255,255,255,.05); margin: 10px 0; }
+.ef-r-l { display: flex; justify-content: space-between; gap: 12px; padding: 11px 14px; font-size: 14px; }
+.ef-r-l + .ef-r-l { border-top: 1px solid rgba(255,255,255,.06); }
+.ef-r-l span { color: var(--muted, #8e8e93); } .ef-r-l b { font-weight: 600; text-align: right; }
+
+/* Calendrier plein écran */
+.ef-cal { position: fixed; inset: 0; z-index: 5; overflow-y: auto; transform: translateY(100%); will-change: transform;
+  background: radial-gradient(140% 70% at 50% 0%, #1e1f23 0%, #101113 55%, #050506 100%); padding: 0 16px calc(30px + env(safe-area-inset-bottom, 0px)); }
+.ef-cal-h { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; padding: calc(8px + env(safe-area-inset-top, 0px)) 2px 6px; }
+.ef-cal-h b { text-align: center; font-size: 16px; font-weight: 600; }
+.ef-cal-m { display: grid; grid-template-columns: 36px 1fr 36px; align-items: center; margin-top: 14px; }
+.ef-cal-m b { text-align: center; font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
+.ef-fl { width: 36px; height: 36px; border: 0; background: none; display: grid; place-items: center; cursor: pointer; color: #d1d1d6; }
+.ef-fl:disabled { opacity: .25; }
+.ef-fl svg.i { width: 18px; height: 18px; stroke-width: 2.4; }
+.ef-cal-s, .ef-cal-g { display: grid; grid-template-columns: repeat(7, 1fr); }
+.ef-cal-s { margin-top: 16px; } .ef-cal-s span { text-align: center; font-size: 11px; font-weight: 600; color: var(--mu); }
+.ef-cal-g { row-gap: 6px; margin-top: 14px; }
+.ef-cj { position: relative; height: 46px; border: 0; background: none; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 0;
+  animation: ef-cj .5s cubic-bezier(.22,1,.36,1) both; animation-delay: var(--r, 0s); }
+.ef-cj b { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: 15px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.ef-cj i { width: 4px; height: 4px; border-radius: 50%; background: var(--vert); margin-top: -4px; }
+.ef-cj.on b { background: #fff; color: #000; font-weight: 600; box-shadow: 0 0 0 1px rgba(255,255,255,.3), 0 4px 16px rgba(255,255,255,.18); animation: ef-pop .45s cubic-bezier(.34,1.56,.64,1) both; }
+.ef-cj.fut { cursor: default; } .ef-cj.fut b { color: #3a3a3c; }
+@keyframes ef-cj { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes ef-pop { from { transform: scale(.6); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ef-cj, .ef-cj.on b { animation: none; } }
+
+/* Tuile d'accès depuis Aujourd'hui */
+.ef-tuile { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px 16px; border-radius: 22px; border: 1px solid rgba(255,255,255,.07); cursor: pointer;
+  background: var(--card, #1d1f25); color: inherit; font: inherit; }
+.ef-tuile-v { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.ef-tuile-v span { color: var(--muted); font-size: 13.5px; font-weight: 600; }
+.ef-tuile-v b { font-family: var(--f-titre, inherit); font-size: 26px; font-weight: 800; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.ef-tuile-v small { color: var(--muted); font-size: 13px; }
+.ef-tuile svg.ef-mini { width: 112px; height: 34px; flex: none; overflow: visible; }
+.ef-tuile svg.ef-mini path { fill: none; stroke: #0a84ff; stroke-width: 2; stroke-linecap: round; }
+.ef-tuile svg.ef-mini path + path { opacity: .5; stroke-width: 1.4; }
+.ef-tuile > svg.i { width: 18px; height: 18px; color: var(--muted); flex: none; }

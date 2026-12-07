@@ -14,6 +14,6 @@ sed '1d;$d' index.html | grep -v '<script src="config.js"></script>\|<script src
 cp app.js "$OUT/app.js"
 mkdir -p "$OUT/css" && cp css/*.css "$OUT/css/"
 mkdir -p "$OUT/vendor" "$OUT/fonts" && cp vendor/zxing-0.23.0.min.js vendor/zxing-LICENSE.txt "$OUT/vendor/" && cp fonts/Inter-Variable.woff2 fonts/OFL-Inter.txt "$OUT/fonts/"
-cp engine.js logo.js sound.js foods.js sync.js training.js business.js contrats.js matrice.js prompts.js ia.js ai.js lecteur.js motion.js metal.js gourde.js journal.js kit.js flammes.js accueil.js poids.js photos.js seance.js budget.js finances.js projet-budget.js projet.js coach.js iaui.js donnees.js "$OUT/"
+cp engine.js logo.js sound.js foods.js sync.js training.js business.js contrats.js matrice.js prompts.js ia.js ai.js lecteur.js motion.js metal.js gourde.js effort.js journal.js kit.js flammes.js accueil.js poids.js photos.js seance.js budget.js finances.js projet-budget.js projet.js coach.js iaui.js donnees.js "$OUT/"
 echo "Version Claude construite dans $OUT/ (publier index.html avec les fichiers .js et css/*.css en fichiers joints,"
 echo "capacités : db, sample {images:true}, assets, downloads)."

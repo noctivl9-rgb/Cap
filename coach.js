@@ -96,7 +96,7 @@
 
   let conv = null;
   async function sauver(msgs) { try { await U().put('conversations', 'principal', { date: U().dayId(), messages: msgs.slice(-40) }); } catch (e) { /* conversation non sauvée : pas bloquant */ } }
-  function ouvrir(d) {
+  function ouvrir(d, opts) {
     const { h, sheet, savePrefs } = U(), S = U().S, prefs = S.prefs || {};
     const AI = window.CapAI;
     const doc = (S.conversations || []).find(x => x.id === 'principal');
@@ -155,6 +155,8 @@
       iaOk ? null : h('div', { class: 'note', role: 'status' }, 'Questions libres indisponibles ici : dans l’appli Claude seulement.'),
       h('label', { class: 'field', for: 'coach-q' }, 'Ta question', q), err, h('div', { class: 'ia-actions' }, send, stop),
       conv.length ? h('button', { class: 'btn text', type: 'button', onclick: async () => { conv = []; msgs.textContent = ''; try { await U().remove('conversations', 'principal'); } catch (e) { /* déjà vide */ } } }, 'Effacer la conversation') : null], { focus: false });
+    // Question venue d'une autre page (ex. « Demander à Coach… » de la page Effort)
+    if (opts && opts.question) { if (iaOk) demander(opts.question, false); else q.value = opts.question; }
   }
   async function appliquer(pr, d) {
     const { savePrefs, toast } = U();

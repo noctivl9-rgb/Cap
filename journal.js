@@ -123,7 +123,7 @@
       if (jour !== t) out.push(h('div', { class: 'nb-note' }, h('span', null, 'Tu modifies le journal du ' + longDate(jour) + '.'), h('button', { class: 'link', type: 'button', onclick: () => { jour = t; U.refresh(); } }, 'Revenir')));
       if (!physOk(d) && !(d.p && d.p.objectifsPerso)) out.push(h('div', { class: 'nb-note' }, h('span', null, 'Objectifs par défaut : 1 850 kcal, 150 g de protéines.'), h('button', { class: 'link', type: 'button', onclick: () => U.startOnboarding(Object.assign({}, S0.profil), { only: U.missingSteps(), fresh: true }) }, 'Compléter')));
     const b = budget(d, jour), j = journal(jour);
-    out.push(carteKcal(d, b), window.CapGourde ? carteGourde(j) : carteVerres(j), filJournal(d, j));
+    out.push(carteKcal(d, b), window.CapGourde ? carteGourde(j) : carteVerres(j), window.CapEffort ? carteEffort() : null, filJournal(d, j));
     return out;
   };
   // « 66,2 kg → 64 kg · J-56 » : poids réel (dernière pesée ou profil), objectif au 31 janvier 2027
@@ -166,6 +166,15 @@
   // Gourde animée (gourde.js) : un toucher sur la goutte ajoute 25 cl, l'eau monte tout de suite, l'enregistrement suit.
   // La même gourde est gardée d'un affichage à l'autre : l'eau continue de bouger au lieu de repartir de zéro.
   let gourde = null;
+  // Accès à la page Effort : score du jour (minutes notées sur 90) et petite onde bleue
+  function carteEffort() {
+    let r;
+    try { r = window.CapEffort.resume(); } catch (e) { return null; }
+    const onde = sgn => { let d = ''; for (let x = 0; x <= 112; x += 4) d += (d ? 'L' : 'M') + x + ' ' + (17 + sgn * 9 * Math.sin(Math.PI * x / 112) * Math.sin(x / 9)).toFixed(1); return d; };
+    return h('button', { class: 'ef-tuile press', type: 'button', 'aria-label': 'Effort : ' + r.score + ' %, objectif ' + r.objectif + ' %. Ouvrir la page Effort', onclick: () => window.CapEffort.ouvrir(jour) },
+      h('span', { class: 'ef-tuile-v' }, h('span', null, 'Effort'), h('b', null, r.score + ' %'), h('small', null, r.minutes + ' min · objectif ' + r.objectif + ' %')),
+      h('span', { html: '<svg class="ef-mini" viewBox="0 0 112 34" aria-hidden="true"><path d="' + onde(1) + '"/><path d="' + onde(-1) + '"/></svg>' }), icon('chev'));
+  }
   function carteGourde(j) {
     const obj = E.objectifEau(poidsActuel()), cap = Math.max(1000, Math.round(obj / 500) * 500);
     const setE = async v => { const jj = journal(jour); const avant = jj.eauMl; jj.eauMl = Math.max(0, v); try { await saveJournal(jour, jj); if (avant < obj && jj.eauMl >= obj && window.CapSon) window.CapSon.jouer('objectif'); } catch (e) { U.toast('Échec, réessaie'); } };
