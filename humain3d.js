@@ -62,20 +62,26 @@ void main() {
 }`;
   const FS = `
 precision highp float;
-varying vec3 vN; varying vec3 vW; uniform vec3 uCoul; uniform vec3 uOeil; uniform float uBrill; uniform float uOmbre;
+varying vec3 vN; varying vec3 vW; uniform vec3 uCoul; uniform vec3 uOeil; uniform float uBrill; uniform float uOmbre; uniform vec3 uDroite; uniform vec3 uVersCam;
+// Éclairage studio qui suit la caméra : lumière principale en haut à gauche, douce lumière d'appoint à droite,
+// deux contre-jours derrière qui dessinent le contour, ciel/sol pour l'ambiance, puis rendu « film » (ACES).
 void main() {
-  vec3 N = normalize(vN), V = normalize(uOeil - vW);
-  vec3 L1 = normalize(vec3(0.55, -0.65, 0.75)), L2 = normalize(vec3(-0.7, 0.45, 0.35)), L3 = normalize(vec3(-0.2, 0.9, -0.1));
-  float d1 = max(dot(N, L1), 0.0), d2 = max(dot(N, L2), 0.0), d3 = max(dot(N, L3), 0.0);
-  float ciel = 0.5 + 0.5 * N.z;
-  float w1 = max(dot(N, L1) * 0.8 + 0.2, 0.0);
-  vec3 c = uCoul * (0.07 + 0.16 * ciel + 1.05 * w1 * w1 + 0.24 * d2) + vec3(0.55, 0.65, 1.0) * 0.45 * d3 * uCoul;
-  vec3 H1 = normalize(L1 + V), H2 = normalize(L2 + V);
-  float sp = pow(max(dot(N, H1), 0.0), 70.0) * 0.75 + pow(max(dot(N, H2), 0.0), 40.0) * 0.25;
-  float fr = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-  c += vec3(1.0) * sp * uBrill + uCoul * fr * 0.55 + vec3(0.6, 0.7, 1.0) * fr * 0.18 * uBrill;
-  c = c / (1.0 + c * 0.35);
-  gl_FragColor = vec4(pow(c, vec3(0.92)), 1.0);
+  vec3 N = normalize(vN), V = normalize(uOeil - vW), U = vec3(0.0, 0.0, 1.0), R = uDroite, C = uVersCam;
+  vec3 Lk = normalize(-0.9 * R + 0.75 * U + 0.3 * C), Lf = normalize(0.7 * R + 0.0 * U + 0.7 * C);
+  vec3 Lr1 = normalize(0.95 * R + 0.4 * U - 0.75 * C), Lr2 = normalize(-0.95 * R + 0.3 * U - 0.75 * C);
+  float nk = dot(N, Lk), wrap = max((nk + 0.12) / 1.12, 0.0), df = max(dot(N, Lf), 0.0);
+  float ao = mix(0.5, 1.0, smoothstep(0.0, 0.3, vW.z));
+  vec3 amb = mix(vec3(0.015, 0.018, 0.03), vec3(0.05, 0.06, 0.085), 0.5 + 0.5 * N.z) * ao;
+  vec3 col = uCoul * (amb + 2.1 * wrap * wrap * vec3(1.0, 0.97, 0.93) + 0.12 * df * vec3(0.78, 0.85, 1.0));
+  float nv = max(dot(N, V), 0.0), fr = pow(1.0 - nv, 3.0);
+  float r1 = max(dot(N, Lr1), 0.0), r2 = max(dot(N, Lr2), 0.0);
+  vec3 rim = (r1 * r1 * vec3(0.95, 0.97, 1.0) * 1.6 + r2 * r2 * vec3(0.8, 0.88, 1.0) * 1.1) * (0.1 + 2.6 * fr);
+  col += rim * mix(uCoul, vec3(1.0), 0.6);
+  vec3 Hk = normalize(Lk + V), Hr = normalize(Lr1 + V);
+  float hk = max(dot(N, Hk), 0.0), sp = pow(hk, 120.0) * 1.6 + pow(hk, 18.0) * 0.1 + pow(max(dot(N, Hr), 0.0), 70.0) * 0.45;
+  col += vec3(1.0) * sp * uBrill;
+  col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+  gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
   // ombre douce au sol : un disque transparent
   const VS_O = `attribute vec2 aP; uniform mat4 uPV; uniform vec3 uC; uniform vec2 uR; varying vec2 vU; void main() { vU = aP; gl_Position = uPV * vec4(uC.x + aP.x * uR.x, uC.y + aP.y * uR.y, 0.0, 1.0); }`;
@@ -119,9 +125,9 @@ void main() {
 
   const ok = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl')); } catch (e) { return false; } };
   const reduit = () => document.documentElement.classList.contains('anim-reduites') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const BLEU = [0.13, 0.24, 1.0];
+  const BLEU = [0.03, 0.085, 0.42]; // couleurs en linéaire (le rendu repasse en sRGB)
   // angle de vue par exercice (3/4 face comme la vidéo) et durée d'une répétition (s)
-  const AZ = { pompes: 66, tractions: 28, dips: 50, squat: 58, souleve_terre: 52, squat_barre: 52, developpe_couche: 70, developpe_militaire: 38, rowing: 68,
+  const AZ = { pompes: 66, tractions: 58, dips: 50, squat: 58, souleve_terre: 52, squat_barre: 52, developpe_couche: 70, developpe_militaire: 38, rowing: 68,
     fentes: 60, curl: 34, extension_triceps: 38, elevations_laterales: 18, pont_fessier: 70, crunch: 70, gainage: 66, mollets: 48, jumping_jacks: 16 };
   const DUREE = { gainage: 4.8, mollets: 1.9, jumping_jacks: 1.25, curl: 2.2, elevations_laterales: 2.4, crunch: 2.0 };
 
@@ -209,7 +215,7 @@ void main() {
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.disableVertexAttribArray(ap); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
       }
       const pr = R.pr, u = pr.u; gl.useProgram(pr.p);
-      gl.uniformMatrix4fv(u.uPV, false, PV); gl.uniform3fv(u.uOeil, oeil); gl.uniform1f(u.uOmbre, 0);
+      gl.uniformMatrix4fv(u.uPV, false, PV); gl.uniform3fv(u.uOeil, oeil); gl.uniform1f(u.uOmbre, 0); gl.uniform3f(u.uDroite, Math.cos(az), Math.sin(az), 0); gl.uniform3f(u.uVersCam, Math.sin(az) * Math.cos(el), -Math.cos(az) * Math.cos(el), Math.sin(el));
       gl.uniform4fv(u.uQ, R.q); gl.uniform3fv(u.uT, R.t);
       const aP = pr.a('aP'), aN = pr.a('aN'), aJ = pr.a('aJ'), aW = pr.a('aW');
       const attr = (loc, buf, n) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, n, gl.FLOAT, false, 0, 0); };
@@ -220,7 +226,7 @@ void main() {
       // agrès (barres, disques), position interpolée
       if (C.agres.length) {
         gl.disableVertexAttribArray(aJ); gl.disableVertexAttribArray(aW); gl.vertexAttrib4f(aJ, 0, 0, 0, 0); gl.vertexAttrib4f(aW, 1, 0, 0, 0);
-        gl.uniform1f(u.uRigide, 1); gl.uniform3fv(u.uCoul, coul === BLEU ? [0.05, 0.12, 0.85] : [0.2, 0.21, 0.24]); gl.uniform1f(u.uBrill, 1);
+        gl.uniform1f(u.uRigide, 1); gl.uniform3fv(u.uCoul, coul === BLEU ? [0.012, 0.03, 0.42] : [0.05, 0.052, 0.06]); gl.uniform1f(u.uBrill, 1);
         let geo = null;
         C.agres.forEach(g => {
           const G = g.t === 'b' ? R.cube : R.cyl;

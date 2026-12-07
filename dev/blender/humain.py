@@ -130,10 +130,23 @@ def exo(f):
 
 # Mains : orientation (doigts, paume) et poing fermé autour de la barre.
 # Repère de l'os de la main (vérifié) : Y = vers les doigts, Z = normale de la paume ; les doigts se plient en tournant autour de leur X.
+# Vraie normale de la paume dans le repère de l'os (mesurée sur la ligne des jointures index → auriculaire) :
+# elle est inclinée d'environ 37° par rapport à Z, d'où les mains « en griffe » si on prend Z tel quel.
+def _paume_locale(c):
+    h = OS['hand_' + c]; inv = h.matrix_local.to_3x3().inverted()
+    d = inv @ (OS['pinky_01_' + c].head_local - OS['index_01_' + c].head_local)
+    n = Vector((0, 1, 0)).cross(d).normalized()
+    return n if n.z > 0 else -n
+PAUME = {c: _paume_locale(c) for c in 'lr'}
+def repere(cote, doigts, paume):  # rotation de l'os de la main pour des doigts et une paume voulus (monde)
+    y = Vector(doigts).normalized(); z = Vector(paume); z = (z - z.dot(y) * y).normalized(); x = y.cross(z)
+    F = Matrix((x, y, z)).transposed()
+    el = Vector((0, 1, 0)); nl = PAUME[cote]; xl = el.cross(nl); E = Matrix((xl, el, nl)).transposed()
+    return F @ E.inverted()
 def main(cote, doigts, paume):
     pb = P.bones['hand_' + cote]
     y = Vector(doigts).normalized(); z = Vector(paume); z = (z - z.dot(y) * y).normalized(); x = y.cross(z)
-    m = Matrix((x, y, z)).transposed().to_4x4(); m.translation = pb.head.copy()
+    m = repere(cote, doigts, paume).to_4x4(); m.translation = pb.head.copy()
     pb.matrix = m; maj()
 def doigts(deg, pouce=20, ecart=0):
     for c in 'lr':
@@ -144,7 +157,28 @@ def doigts(deg, pouce=20, ecart=0):
         for k in ('02', '03'):
             pb = P.bones['thumb_%s_%s' % (k, c)]; pb.rotation_mode = 'XYZ'; pb.rotation_euler = (math.radians(pouce), 0, 0)
     maj()
-MAIN_L = 0.085   # du poignet à la paume (là où passe la barre)
+def pouce_plat(ouv=42):  # main posée à plat : le pouce s'écarte sur le côté, dans le plan de la paume (pas de « griffe »)
+    for c in 'lr':
+        h = P.bones['hand_' + c].matrix.to_3x3(); y = Vector(h.col[1]).normalized()
+        n = (h @ PAUME[c]).normalized()
+        t = P.bones['index_01_' + c].head - P.bones['pinky_01_' + c].head; t = (t - t.dot(y) * y - t.dot(n) * n).normalized()
+        a = math.radians(ouv); d = (y * math.cos(a) + t * math.sin(a) + n * 0.1).normalized()
+        for k in ('01', '02', '03'):
+            pb = P.bones['thumb_%s_%s' % (k, c)]; cur = (pb.tail - pb.head).normalized(); hd = pb.head.copy()
+            pb.matrix = Matrix.Translation(hd) @ cur.rotation_difference(d).to_matrix().to_4x4() @ Matrix.Translation(-hd) @ pb.matrix; maj()
+            d = (d + n * 0.06).normalized()
+        if os.environ.get('CAP_DBGP'): print('DBGP', c, 'n', tuple(round(v, 2) for v in n), 'y', tuple(round(v, 2) for v in y), 't', tuple(round(v, 2) for v in t), 'pouce', tuple(round(v, 3) for v in P.bones['thumb_03_' + c].tail), 'index', tuple(round(v, 3) for v in P.bones['index_03_' + c].tail), 'poignet', tuple(round(v, 3) for v in P.bones['hand_' + c].head))
+# Centre du poing fermé (doigts enroulés autour d'une barre), mesuré sur la main elle-même, dans le repère de l'os :
+# c'est là que doit passer la barre ou la poignée.
+def _prise_locale(c):
+    remise(); doigts(78, 35); hb = P.bones['hand_' + c]; inv = hb.matrix.to_3x3().inverted(); pts = []
+    for f in ('index', 'middle', 'ring', 'pinky'):
+        pts += [P.bones['%s_%s_%s' % (f, k, c)].head for k in ('01', '02', '03')] + [P.bones['%s_03_%s' % (f, c)].tail]
+    cen = sum(pts, Vector()) / len(pts); r = inv @ (cen - hb.head); remise(); return r
+PRISE = {c: _prise_locale(c) for c in 'lr'}
+def poignet(cote, barre, doigts_, paume):  # où mettre le poignet pour que la barre passe au centre du poing
+    return Vector(barre) - repere(cote, doigts_, paume) @ PRISE[cote]
+MAIN_L = 0.102   # du poignet au creux des doigts (là où passe la barre, doigts enroulés par-dessus)
 
 def chercher(f, zcible, a, b):  # recherche dichotomique d'un réglage qui place l'épaule à la bonne hauteur
     for _ in range(22):
@@ -188,8 +222,11 @@ def tenir(h):  # l'haltère suit la paume, poignée en travers de la main
     axe = Matrix.Rotation(math.radians(90), 4, 'Y')
     for c, morceaux in h.items():
         m = rig.matrix_world @ P.bones['hand_' + c].matrix
-        x, y, z = [m.col[i].to_3d().normalized() for i in range(3)]
-        R = Matrix((x, y, z)).transposed().to_4x4(); R.translation = m.translation + y * MAIN_L + z * 0.035
+        y = m.col[1].to_3d().normalized(); z = (m.to_3x3() @ PAUME[c]).normalized()
+        x = P.bones['index_01_' + c].head - P.bones['pinky_01_' + c].head; x = (x - x.dot(y) * y - x.dot(z) * z).normalized(); z = x.cross(y)
+        if z.dot(m.to_3x3() @ PAUME[c]) < 0: z = -z
+        jo = sum((P.bones[f + '_01_' + c].head for f in ('index', 'middle', 'ring', 'pinky')), Vector()) / 4
+        R = Matrix((x, y, z)).transposed().to_4x4(); R.translation = m.translation + m.to_3x3() @ PRISE[c]
         for o, dec in morceaux: o.matrix_world = R @ dec @ axe
     maj()
 def pied(cote, deg=0):  # pied à plat (orientation de repos), ou pointe en bas de deg degrés
@@ -203,7 +240,10 @@ def bras_bas():
         sh = tete('upperarm_' + c)
         M.location = sh + Vector((s_ * 0.07, 0.02, -LONG_BRAS * 0.96)); C.location = sh + Vector((s_ * 0.3, 0.8, -0.3))
     maj(); main('l', (0.05, 0.02, -1), (-1, 0, 0)); main('r', (-0.05, 0.02, -1), (1, 0, 0)); doigts(18, 10)
-def genoux_devant(dx=0.3):
+def epaules_levees(deg):  # la clavicule monte quand le bras passe au-dessus de l'épaule (évite l'épaule écrasée)
+    if abs(deg) < 0.01: return
+    pivoter('clavicle_l', 'Y', -deg); pivoter('clavicle_r', 'Y', deg)
+def genoux_devant(dx=0.55):
     for e, n in ((GG, 'calf_l'), (GD, 'calf_r')):
         e.location = tete(n) + Vector((dx if n.endswith('l') else -dx, -1.0, 0))
 def jambes_pliees(hanche_y):  # couché sur le dos, pieds à plat au sol, genoux vers le haut
@@ -229,23 +269,25 @@ def pompes(p, prep=False):
     MG.location = (gx, gy, 0.045); MD.location = (dx, dy, 0.045)
     sg, sd = tete('upperarm_l'), tete('upperarm_r')
     CG.location = sg + Vector((0.45, 0.7, 0.5)); CD.location = sd + Vector((-0.45, 0.7, 0.5))
-    maj(); main('l', (0.12, -1, 0), (0, 0, -1)); main('r', (-0.12, -1, 0), (0, 0, -1)); doigts(4, 0, 6)
+    maj(); main('l', (0.12, -1, 0), (0, 0, -1)); main('r', (-0.12, -1, 0), (0, 0, -1)); doigts(4, 0, 6); pouce_plat()
 
 @exo
 def tractions(p, prep=False):
     if prep:
         bras_ik()
-        tractions.barre = OS['upperarm_l'].head_local.z + 0.2 + LONG_BRAS * 0.97 + MAIN_L
-        cylindre('Barre', 0.016, 1.7, (0, -0.06, tractions.barre), (0, math.radians(90), 0))
+        remise(); deplacer('Root', (0, 0, 0.2)); epaules_levees(14); sh = tete('upperarm_l')   # position basse, bras tendus
+        off = repere('l', (0.05, 0.12, 1), (0, -1, 0)) @ PRISE['l']; dx, dy = 0.37 - off.x - sh.x, -0.17 - off.y - sh.y
+        tractions.barre = sh.z + math.sqrt(max(0.0, (LONG_BRAS * 0.975) ** 2 - dx * dx - dy * dy)) + off.z; remise()
+        cylindre('Barre', 0.016, 1.7, (0, -0.17, tractions.barre), (0, math.radians(90), 0))
         for x in (0.85, -0.85):
-            cylindre('Montant', 0.022, tractions.barre + 0.3, (x, -0.06, (tractions.barre + 0.3) / 2))
+            cylindre('Montant', 0.022, tractions.barre + 0.3, (x, -0.17, (tractions.barre + 0.3) / 2))
         viser((0, 0, 1.55), az=30, el=4); cam_d.ortho_scale = 2.75; return
     k = lisse(p)
-    remise(); deplacer('Root', (0, -0.02 * k, 0.2 + 0.47 * k))
-    pivoter('spine_01', 'X', -6 * k)      # poitrine vers la barre
+    remise(); deplacer('Root', (0, -0.02 * k, 0.2 + 0.37 * k)); epaules_levees(14 - 6 * k)
+    pivoter('spine_01', 'X', -8 * k)      # poitrine vers la barre, la tête passe derrière
     bz = tractions.barre
     # poignet sous la barre, la barre passe dans la paume (prise pronation, paumes vers l'avant)
-    MG.location = (0.37, -0.06 + 0.035, bz - MAIN_L); MD.location = (-0.37, -0.06 + 0.035, bz - MAIN_L)
+    MG.location = poignet('l', (0.37, -0.17, bz), (0.05, 0.12, 1), (0, -1, 0)); MD.location = poignet('r', (-0.37, -0.17, bz), (-0.05, 0.12, 1), (0, -1, 0))
     sg, sd = tete('upperarm_l'), tete('upperarm_r')
     CG.location = sg + Vector((0.9, 0.25, -0.4)); CD.location = sd + Vector((-0.9, 0.25, -0.4))
     for t, c in (('thigh_l', 'calf_l'), ('thigh_r', 'calf_r')):
@@ -284,7 +326,7 @@ def squat(p, prep=False):
     pivoter('neck_01', 'X', -14 * k)
     pieds_fixes()
     for e, n in ((GG, 'calf_l'), (GD, 'calf_r')):
-        e.location = OS[n].head_local + Vector((0.3 if n.endswith('l') else -0.3, -1.0, 0))
+        e.location = tete(n) + Vector((0.55 if n.endswith('l') else -0.55, -1.0, 0))
     sg, sd = tete('upperarm_l'), tete('upperarm_r')
     MG.location = sg + Vector((-0.08, -LONG_BRAS * 0.95, -0.06 + 0.1 * k)); MD.location = sd + Vector((0.08, -LONG_BRAS * 0.95, -0.06 + 0.1 * k))
     CG.location = sg + Vector((0.6, 0, -0.6)); CD.location = sd + Vector((-0.6, 0, -0.6))
@@ -303,15 +345,16 @@ def souleve_terre(p, prep=False):
     pivoter('neck_01', 'X', -22 * k)
     pieds_fixes()
     for e, n in ((GG, 'calf_l'), (GD, 'calf_r')):
-        e.location = OS[n].head_local + Vector((0.32 if n.endswith('l') else -0.32, -1.0, 0))
+        e.location = tete(n) + Vector((0.55 if n.endswith('l') else -0.55, -1.0, 0))
     sg, sd = tete('upperarm_l'), tete('upperarm_r')
-    y = -0.1; gx = 0.25
+    y = -0.105 - 0.05 * (1 - k); gx = 0.25
     # bras tendus : le poignet pend sous l'épaule, la barre est dans la paume
-    dz = math.sqrt(max(0.0, (LONG_BRAS * 0.985) ** 2 - (gx - sg.x) ** 2 - (y - 0.035 - sg.y) ** 2))
-    zp = max(0.225 + MAIN_L, sg.z - dz)
-    MG.location = (gx, y - 0.035, zp); MD.location = (-gx, y - 0.035, zp)
+    off = repere('l', (0, 0.1, -1), (0, 1, 0)) @ PRISE['l']; wx, wy = gx - off.x, y - off.y
+    dz = math.sqrt(max(0.0, (LONG_BRAS * 0.985) ** 2 - (wx - sg.x) ** 2 - (wy - sg.y) ** 2))
+    bz = max(0.225, sg.z - dz + off.z)
+    MG.location = poignet('l', (gx, y, bz), (0, 0.1, -1), (0, 1, 0)); MD.location = poignet('r', (-gx, y, bz), (0, 0.1, -1), (0, 1, 0))
     for o in [souleve_terre.barre] + souleve_terre.disques:
-        o.location.z = zp - MAIN_L
+        o.location.y = y; o.location.z = bz
     CG.location = sg + Vector((0.6, 0.4, -0.3)); CD.location = sd + Vector((-0.6, 0.4, -0.3))
     maj(); main('l', (0, 0.1, -1), (0, 1, 0)); main('r', (0, 0.1, -1), (0, 1, 0)); doigts(78, 35)
 
@@ -325,7 +368,7 @@ def squat_barre(p, prep=False):
     pieds_fixes(); genoux_devant(); pied('l'); pied('r')
     n3, s3 = tete('neck_01'), tete('spine_03'); u = (n3 - s3).normalized(); b = Vector((0, u.z, -u.y))
     barre = n3 + b * 0.115 - u * 0.10; placer(squat_barre.b, barre)
-    MG.location = barre + Vector((0.40, 0, 0)) - b * 0.03 - u * MAIN_L; MD.location = barre + Vector((-0.40, 0, 0)) - b * 0.03 - u * MAIN_L
+    MG.location = poignet('l', barre + Vector((0.40, 0, 0)), u + Vector((0.04, 0, 0)), b); MD.location = poignet('r', barre + Vector((-0.40, 0, 0)), u + Vector((-0.04, 0, 0)), b)
     sg, sd = tete('upperarm_l'), tete('upperarm_r')
     CG.location = sg + Vector((0.3, 0.6, -0.9)); CD.location = sd + Vector((-0.3, 0.6, -0.9))
     maj(); main('l', u + Vector((0.04, 0, 0)), b); main('r', u + Vector((-0.04, 0, 0)), b); doigts(78, 35)
@@ -344,7 +387,7 @@ def developpe_couche(p, prep=False):
     sg, sd = tete('upperarm_l'), tete('upperarm_r'); y0 = (sg.y + sd.y) / 2
     haut = sg.z + LONG_BRAS * 0.97 + MAIN_L; bas = BANC + (DOS_Y - POIT_Y) + 0.03
     barre = Vector((0, y0 - 0.02 - 0.10 * k, haut + (bas - haut) * k)); placer(developpe_couche.b, barre)
-    MG.location = barre + Vector((0.40, 0.035, -MAIN_L)); MD.location = barre + Vector((-0.40, 0.035, -MAIN_L))
+    MG.location = poignet('l', barre + Vector((0.40, 0, 0)), (0.04, 0.15, 1), (0, -1, 0)); MD.location = poignet('r', barre + Vector((-0.40, 0, 0)), (-0.04, 0.15, 1), (0, -1, 0))
     CG.location = sg + Vector((0.8, 0.05, -0.6)); CD.location = sd + Vector((-0.8, 0.05, -0.6))
     jambes_pliees(tete('thigh_l').y - 0.12)
     maj(); main('l', (0.04, 0.15, 1), (0, -1, 0)); main('r', (-0.04, 0.15, 1), (0, -1, 0)); doigts(78, 35); pied('l'); pied('r')
@@ -355,12 +398,12 @@ def developpe_militaire(p, prep=False):
         bras_ik(); developpe_militaire.b = barre_disques(1.75)
         viser((0, 0, 1.2), az=40, el=6); cam_d.ortho_scale = 2.6; return
     k = lisse(p)   # 0 barre sur les épaules → 1 bras tendus
-    remise(); pivoter('neck_01', 'X', -12 * math.sin(math.pi * k))
+    remise(); epaules_levees(16 * k); pivoter('neck_01', 'X', -12 * math.sin(math.pi * k))
     sg, sd = tete('upperarm_l'), tete('upperarm_r')
     zb, zt = sg.z + 0.0, sg.z + LONG_BRAS * 0.97 + MAIN_L
     yb, yt = sg.y - 0.17, sg.y + 0.0
     barre = Vector((0, yb + (yt - yb) * k ** 3, zb + (zt - zb) * k)); placer(developpe_militaire.b, barre)
-    MG.location = barre + Vector((0.26, 0.035, -MAIN_L)); MD.location = barre + Vector((-0.26, 0.035, -MAIN_L))
+    MG.location = poignet('l', barre + Vector((0.26, 0, 0)), (0.05, 0.12, 1), (0, -1, 0)); MD.location = poignet('r', barre + Vector((-0.26, 0, 0)), (-0.05, 0.12, 1), (0, -1, 0))
     CG.location = sg + Vector((0.4, -0.5, -0.6)); CD.location = sd + Vector((-0.4, -0.5, -0.6))
     maj(); main('l', (0.05, 0.12, 1), (0, -1, 0)); main('r', (-0.05, 0.12, 1), (0, -1, 0)); doigts(78, 35)
 
@@ -371,13 +414,14 @@ def rowing(p, prep=False):
         viser((0, -0.1, 0.8), az=70, el=8); cam_d.ortho_scale = 2.3; return
     k = lisse(p)   # 0 bras tendus → 1 barre au ventre
     remise(); deplacer('pelvis', (0, 0.13, -0.11)); pivoter('pelvis', 'X', 50); pivoter('neck_01', 'X', -32)
-    pieds_fixes(); genoux_devant(0.32); pied('l'); pied('r')
+    pieds_fixes(); genoux_devant(); pied('l'); pied('r')
     sg, sd = tete('upperarm_l'), tete('upperarm_r')
     s2, s3 = tete('spine_02'), tete('spine_03'); u = (s3 - s2).normalized(); n = Vector((0, -u.z, u.y))
-    gx = 0.25; dz = math.sqrt(max(0.0, (LONG_BRAS * 0.985) ** 2 - (gx - sg.x) ** 2))
-    bas = Vector((gx, sg.y, sg.z - dz)); bt = s2 + n * 0.16; haut = Vector((gx, bt.y - 0.035, bt.z + MAIN_L))
-    w = bas.lerp(haut, k)
-    MG.location = w; MD.location = Vector((-w.x, w.y, w.z)); placer(rowing.b, (0, w.y + 0.035, w.z - MAIN_L))
+    gx = 0.25; off = repere('l', (0, 0.1, -1), (0, 1, 0)) @ PRISE['l']
+    dz = math.sqrt(max(0.0, (LONG_BRAS * 0.985) ** 2 - (gx - off.x - sg.x) ** 2 - off.y ** 2))
+    bas = Vector((0, sg.y + off.y, sg.z - dz + off.z)); bt = s2 + n * 0.16; haut = Vector((0, bt.y, bt.z))
+    b_ = bas.lerp(haut, k); placer(rowing.b, b_)
+    MG.location = poignet('l', b_ + Vector((gx, 0, 0)), (0, 0.1, -1), (0, 1, 0)); MD.location = poignet('r', b_ + Vector((-gx, 0, 0)), (0, 0.1, -1), (0, 1, 0))
     CG.location = sg + Vector((0.35, 0.7, 0.5)); CD.location = sd + Vector((-0.35, 0.7, 0.5))
     maj(); main('l', (0, 0.1, -1), (0, 1, 0)); main('r', (0, 0.1, -1), (0, 1, 0)); doigts(78, 35)
 
@@ -417,7 +461,7 @@ def extension_triceps(p, prep=False):
         bras_ik(); extension_triceps.h = halteres()
         viser((0, 0, 1.35), az=40, el=6); cam_d.ortho_scale = 2.6; return
     k = lisse(p)   # 0 bras tendus au-dessus de la tête → 1 haltères derrière la tête
-    remise(); ds = {}
+    remise(); epaules_levees(20); ds = {}
     for c, s_, M, C in (('l', 1, MG, CG), ('r', -1, MD, CD)):
         sh = tete('upperarm_' + c); E = sh + Vector((s_ * 0.02, -0.04, L_HA * 0.97))
         ph = math.radians(6 + 112 * k); d = Vector((0, math.sin(ph), math.cos(ph))); ds[c] = d
@@ -430,7 +474,7 @@ def elevations_laterales(p, prep=False):
         bras_ik(); elevations_laterales.h = halteres()
         viser((0, 0, 1.15), az=20, el=6); cam_d.ortho_scale = 2.5; return
     k = lisse(p)
-    remise(); a = math.radians(12 + 76 * k); dd = {}
+    remise(); epaules_levees(6 * k); a = math.radians(12 + 76 * k); dd = {}
     for c, s_, M, C in (('l', 1, MG, CG), ('r', -1, MD, CD)):
         sh = tete('upperarm_' + c); dirb = Vector((s_ * math.sin(a), -0.12, -math.cos(a))).normalized()
         dd[c] = (dirb, Vector((-s_ * math.cos(a), 0, -math.sin(a))))
@@ -452,9 +496,9 @@ def pont_fessier(p, prep=False):
     pivoter('Root', 'X', -27 * k, c); pivoter('neck_01', 'X', 27 * k)
     jambes_pliees(hy)
     sg, sd = tete('upperarm_l'), tete('upperarm_r')
-    MG.location = (mains[0][0], mains[0][1], 0.045); MD.location = (mains[1][0], mains[1][1], 0.045)
+    MG.location = (mains[0][0], mains[0][1], 0.032); MD.location = (mains[1][0], mains[1][1], 0.032)
     CG.location = sg + Vector((0.6, -0.2, 0.5)); CD.location = sd + Vector((-0.6, -0.2, 0.5))
-    maj(); main('l', (0.3, -1, 0), (0, 0, -1)); main('r', (-0.3, -1, 0), (0, 0, -1)); doigts(4, 0, 6); pied('l'); pied('r')
+    maj(); main('l', (0.3, -1, 0), (0, 0, -1)); main('r', (-0.3, -1, 0), (0, 0, -1)); doigts(4, 0, 6); pouce_plat(); pied('l'); pied('r')
 
 @exo
 def crunch(p, prep=False):
@@ -484,7 +528,7 @@ def gainage(p, prep=False):
     for c, s_, M, C in (('l', 1, MG, CG), ('r', -1, MD, CD)):
         sh = tete('upperarm_' + c)
         M.location = Vector((sh.x - s_ * 0.02, sh.y - L_AV * 0.97, 0.045)); C.location = sh + Vector((s_ * 0.05, 0.2, -1))
-    maj(); main('l', (0.12, -1, 0), (0, 0, -1)); main('r', (-0.12, -1, 0), (0, 0, -1)); doigts(4, 0, 6)
+    maj(); main('l', (0.12, -1, 0), (0, 0, -1)); main('r', (-0.12, -1, 0), (0, 0, -1)); doigts(4, 0, 6); pouce_plat()
 
 @exo
 def mollets(p, prep=False):
@@ -504,7 +548,7 @@ def jumping_jacks(p, prep=False):
         bras_ik(); jambes_ik()
         viser((0, 0, 0.95), az=18, el=6); cam_d.ortho_scale = 2.6; return
     k = lisse(p); saut = 0.07 * abs(math.sin(2 * math.pi * p)) ** 1.5
-    remise(); deplacer('pelvis', (0, 0, saut - 0.035 * k))
+    remise(); deplacer('pelvis', (0, 0, saut - 0.035 * k)); epaules_levees(18 * k)
     for c, s_, E in (('l', 1, PG), ('r', -1, PD)): E.location = OS['foot_' + c].head_local + Vector((s_ * 0.22 * k, 0, saut * 0.9))
     genoux_devant(0.35)
     a = math.radians(12 + 140 * k); dd = {}
