@@ -123,7 +123,7 @@
       if (jour !== t) out.push(h('div', { class: 'nb-note' }, h('span', null, 'Tu modifies le journal du ' + longDate(jour) + '.'), h('button', { class: 'link', type: 'button', onclick: () => { jour = t; U.refresh(); } }, 'Revenir')));
       if (!physOk(d) && !(d.p && d.p.objectifsPerso)) out.push(h('div', { class: 'nb-note' }, h('span', null, 'Objectifs par défaut : 1 850 kcal, 150 g de protéines.'), h('button', { class: 'link', type: 'button', onclick: () => U.startOnboarding(Object.assign({}, S0.profil), { only: U.missingSteps(), fresh: true }) }, 'Compléter')));
     const b = budget(d, jour), j = journal(jour);
-    out.push(carteKcal(d, b), carteVerres(j), filJournal(d, j));
+    out.push(carteKcal(d, b), window.CapGourde ? carteGourde(j) : carteVerres(j), filJournal(d, j));
     return out;
   };
   // « 66,2 kg → 64 kg · J-56 » : poids réel (dernière pesée ou profil), objectif au 31 janvier 2027
@@ -162,6 +162,23 @@
         h('small', null, dt.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '').slice(0, 3)),
         h('span', { class: 'ca-jour-r' + (kc === null ? ' vide' : '') }, kc === null ? null : ring(cible ? kc / cible : 1, 36, 3, kc > cible * 1.05 ? 'var(--bad)' : 'var(--nb-noir)'), h('b', null, String(dt.getDate()))));
     }));
+  }
+  // Gourde animée (gourde.js) : un toucher sur la goutte ajoute 25 cl, l'eau monte tout de suite, l'enregistrement suit.
+  // La même gourde est gardée d'un affichage à l'autre : l'eau continue de bouger au lieu de repartir de zéro.
+  let gourde = null;
+  function carteGourde(j) {
+    const obj = E.objectifEau(poidsActuel()), cap = Math.max(1000, Math.round(obj / 500) * 500);
+    const setE = async v => { const jj = journal(jour); const avant = jj.eauMl; jj.eauMl = Math.max(0, v); try { await saveJournal(jour, jj); if (avant < obj && jj.eauMl >= obj && window.CapSon) window.CapSon.jouer('objectif'); } catch (e) { U.toast('Échec, réessaie'); } };
+    if (!gourde) gourde = window.CapGourde.creer({ capacite: cap, volume: j.eauMl, pas: EAU_VERRE, libelleAjout: 'Ajouter un verre de 25 cl', onAjout: () => setE(journal(jour).eauMl + EAU_VERRE) });
+    gourde.regler(j.eauMl, cap);
+    const pct = Math.min(100, Math.round(j.eauMl / obj * 100));
+    return h('section', { class: 'nb-carte nb-eau gd-carte' },
+      gourde.el,
+      h('div', { class: 'gd-infos' },
+        h('span', { class: 'gd-k' }, icon('drop'), 'Eau'),
+        h('b', { class: 'gd-v' }, compteur('eau-' + jour, j.eauMl, v => litres(Math.round(v / 10) * 10)), h('small', null, ' L')),
+        h('span', { class: 'gd-s' }, 'sur ' + litres(obj) + ' L · ' + pct + ' %'),
+        h('button', { class: 'gd-moins press', type: 'button', disabled: !j.eauMl, 'aria-label': 'Retirer un verre de 25 cl', onclick: () => setE(j.eauMl - EAU_VERRE) }, icon('minus'), '25 cl')));
   }
   function carteVerres(j) {
     const EAU_OBJ = E.objectifEau(poidsActuel()), EAU_VERRES = Math.ceil(EAU_OBJ / EAU_VERRE);
