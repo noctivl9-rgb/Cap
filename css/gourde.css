@@ -18,11 +18,8 @@
   background: rgba(255,255,255,.08); color: var(--ink-2); font: 600 13px var(--f); }
 .gd-moins svg.i { width: 15px; height: 15px; }
 .gd-moins:disabled { opacity: .35; }
-/* Gourde rendue dans Blender : on masque le dessin de secours (surface et bulles dessinées comprises) */
-.gd-svg:not(.gd-en-photo) .gd-photo, .gd-svg:not(.gd-en-photo) .gd-etiq { display: none; }
-.gd-svg.gd-en-photo .gd-vec { display: none; }
-.gd-svg.gd-en-photo path[stroke="#9fc0ff"], .gd-svg.gd-en-photo circle { display: none; }
-/* Surface vivante (shader WebGL) : la toile remplace les deux images quand elle est prête */
+/* Eau en shader (gourde.js) : la toile WebGL dessine la gourde et l'eau ; le SVG ne garde que les bulles */
 .gd-gl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 14px 18px rgba(0,0,0,.55)); }
-.gd.gd-vivant .gd-photo { visibility: hidden; }
+.gd.gd-vivant .gd-vec { display: none; }
+.gd.gd-vivant .gd-svg { filter: none; }
 .gd:not(.gd-vivant) .gd-gl { visibility: hidden; }
