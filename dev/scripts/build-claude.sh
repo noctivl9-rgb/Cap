@@ -10,7 +10,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT="${1:-dist-claude}"
 mkdir -p "$OUT"
-sed '1d;$d' index.html | grep -v '<script src="config.js"></script>\|<script src="cloud.js"></script>' | awk 'NR==3{print "<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">"; print "<meta name=\"theme-color\" content=\"#F5F5F7\">"} {print}' > "$OUT/index.html"
+sed '1d;$d' index.html | grep -v '<script src="config.js"></script>\|<script src="cloud.js"></script>' | awk 'NR==3{print "<meta name=\"apple-mobile-web-app-capable\" content=\"yes\">"; print "<meta name=\"theme-color\" content=\"#141416\">"} {print}' > "$OUT/index.html"
 cp app.js "$OUT/app.js"
 mkdir -p "$OUT/css" && cp css/*.css "$OUT/css/"
 mkdir -p "$OUT/vendor" "$OUT/fonts" && cp vendor/zxing-0.23.0.min.js vendor/zxing-LICENSE.txt "$OUT/vendor/" && cp fonts/Inter-Variable.woff2 fonts/OFL-Inter.txt "$OUT/fonts/"

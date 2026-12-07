@@ -76,7 +76,7 @@
   const DEFAUT_OBJ = { kcal: 1850, p: 150, c: 200, f: 50 };
   const EAU_VERRE = 250; // objectif d'eau : selon le poids (E.objectifEau, 30 ml par kg), en verres de 25 cl
   const DATE_OBJ = '2027-01-31', POIDS_OBJ = 64;
-  const COUL = { p: '#6D4AFF', c: '#0EA5A4', f: '#F59E0B', eau: '#3B9EFF' };
+  const COUL = { p: '#a99cd6', c: '#8fbfbc', f: '#d9b073', eau: '#9fc3dc' };
   const HEURE_DEF = { petitdej: '08:00', dejeuner: '12:30', collation: '16:30', diner: '20:00' };
   const SVG = {
     petitdej: '<path d="M4 9h12v4a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3v3M12 3v3"/>',
