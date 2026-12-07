@@ -347,6 +347,13 @@
     ctx.touch = () => r.isTouched();
     return r.el;
   }
+  // Roue façon iOS (roue.js) ; repli sur la règle si le fichier manque
+  function roue(ctx, field, cfg) {
+    if (!window.CapRoue) return ruler(ctx, field, Object.assign({ step: 1, px: 16 }, cfg));
+    const r = window.CapRoue.creer(Object.assign({}, cfg, { value: ctx.A[field], onChange: v => { ctx.A[field] = v; ctx.changed(); } }));
+    ctx.touch = () => r.isTouched();
+    return r.el;
+  }
   function money(ctx, field, cfg) {
     cfg = cfg || {};
     const inp = h('input', { id: 'm-' + field, type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: cfg.ph || '0', 'aria-label': cfg.label || 'Montant en euros' });
@@ -405,7 +412,7 @@
       body: ctx => choices(ctx, 'domaines', [{ v: 'corps', t: 'Mon corps', s: 'Santé, nutrition, sport', i: 'body' }, { v: 'argent', t: 'Mon argent', s: 'Budget, épargne, projet de vie', i: 'wallet' }, { v: 'entreprise', t: 'Créer une entreprise', s: 'Trois activités adaptées à toi, plan chiffré, plan 30/60/90 jours', i: 'building' }], { multi: true }) },
     { id: 'age', sec: 'Départ', f: ['age'], q: 'Quel âge as-tu ?', lead: 'Avant 18 ans, les règles de calcul changent pour protéger ta croissance et respecter le droit du travail.', ok: A => has(A.age), touch: true,
       check: A => A.age < 13 ? 'Cap est prévu à partir de 13 ans. Pour un objectif de santé, parles-en avec ton médecin.' : null,
-      body: ctx => ruler(ctx, 'age', { min: 10, max: 100, step: 1, unit: 'ans', label: 'Âge', start: 18, px: 16 }) },
+      body: ctx => roue(ctx, 'age', { min: 10, max: 100, unit: 'ans', label: 'Âge', start: 18 }) },
     { id: 'tempsLibre', sec: 'Départ', f: ['tempsLibre'], q: 'Combien d’heures libres as-tu par semaine ?', lead: 'Hors cours ou travail, trajets, repas et sommeil. Sert à vérifier que ton programme tient dans ta semaine.', ok: A => has(A.tempsLibre), touch: true,
       body: ctx => ruler(ctx, 'tempsLibre', { min: 0, max: 100, step: 1, unit: 'h', label: 'Par semaine', start: 15, px: 14 }) },
     // Corps
@@ -671,9 +678,11 @@
     back.hidden = (OB.idx === 0 && !OB.returnTo) || s.auto;
     const shownSteps = vs.filter(x => !x.auto).length;
     const top = h('div', { class: 'ob-top' }, back, h('div', { class: 'prog' }, h('div', { class: 'track', role: 'progressbar', 'aria-valuemin': 1, 'aria-valuemax': shownSteps, 'aria-valuenow': Math.min(OB.idx + 1, shownSteps) }, h('i', { style: 'width:' + Math.round(Math.min(OB.idx + 1, shownSteps) / shownSteps * 100) + '%' })), h('small', null, s.auto ? '' : s.sec + ' · ' + Math.min(OB.idx + 1, shownSteps) + ' sur ' + shownSteps)));
-    const stage = h('div', { class: 'stage ' + (OB.dir > 0 ? 'in-r' : 'in-l') },
+    const fil = (OB.fil || []).slice(-2);
+    const stage = h('div', { class: 'stage fil-on ' + (OB.dir > 0 ? 'monte' : 'descend') },
+      fil.length && !s.auto ? h('div', { class: 'ob-fil', 'aria-hidden': 'true' }, fil.map((x, i) => h('div', { class: 'ob-fil-l', style: '--k:' + (fil.length - 1 - i) }, h('p', null, x.q), x.a ? h('span', { class: 'ob-fil-a' }, x.a) : null))) : null,
       OB.intro && OB.idx === 0 ? h('div', { class: 'note tint' }, OB.intro) : null,
-      s.q && !s.auto ? h('h1', null, s.q) : null, s.lead ? h('p', { class: 'lead' }, s.lead) : null, pourquoiQuestion(s), content);
+      s.q && !s.auto ? h('h1', { class: 'ob-q', 'aria-label': s.q }, s.q.split(' ').map((m, i) => h('span', { class: 'ob-m', 'aria-hidden': 'true', style: '--i:' + i }, m + ' '))) : null, s.lead ? h('p', { class: 'lead' }, s.lead) : null, pourquoiQuestion(s), content);
     const bar = h('div', { class: 'ob-bar' }, h('div', { class: 'in glass' }, err, sk ? sk.el : nextBtn, skipBtn));
     bar.hidden = !!s.auto;
     $app.textContent = '';
@@ -688,6 +697,22 @@
     if (!q || !q.utilite) return null;
     return h('details', { class: 'ob-pq' }, h('summary', null, 'Pourquoi cette question ?'), h('p', null, q.utilite), s.optional ? h('p', { class: 'foot muted' }, 'Facultatif : tu peux passer, Cap utilisera une hypothèse prudente et te le dira.') : null);
   }
+  // Fil de la conversation : la question qu'on quitte et sa réponse montent, s'estompent et se floutent (lu dans la page)
+  function noterFil(s, passe) {
+    if (!s.q || s.auto || s.id === 'bilan' || s.id === 'plan') return;
+    let a = '';
+    if (passe) a = 'Passé';
+    else {
+      const ch = [...$app.querySelectorAll('.choice[aria-checked="true"] .ct')].map(x => (x.firstChild ? x.firstChild.textContent : x.textContent).trim());
+      const roueV = $app.querySelector('.roue-n.on'), regle = $app.querySelector('.ruler-value .big');
+      const champ = [...$app.querySelectorAll('.stage input[type="text"], .stage input:not([type]), .stage textarea')].map(x => x.value.trim()).filter(Boolean);
+      if (ch.length) a = ch.slice(0, 2).join(', ') + (ch.length > 2 ? ' +' + (ch.length - 2) : '');
+      else if (roueV) a = roueV.textContent + ' ' + ($app.querySelector('.roue-u') || {}).textContent;
+      else if (regle) a = [...regle.children].map(x => x.textContent.trim()).join(' ');
+      else if (champ.length) a = champ[0] + ($app.querySelector('.money') ? ' €' : '');
+    }
+    OB.fil = (OB.fil || []).concat({ q: s.q, a: a.slice(0, 40) }).slice(-4);
+  }
   function makeCtx(s) {
     const ctx = {
       A: OB.A, onChange: [],
@@ -696,10 +721,10 @@
         if (s.id === 'plan') { finishOnboarding(); return; }
         if (OB.returnTo) { const vs = visibleSteps(OB.A, OB.only); const i = vs.findIndex(x => x.id === OB.returnTo); OB.returnTo = null; OB.idx = i >= 0 ? i : OB.idx + 1; OB.dir = 1; renderStep(); return; }
         if (s.id === 'bilan' && !OB.only) { revelation(OB.A, () => { OB.idx++; OB.dir = 1; renderStep(); }); return; }
-        OB.idx++; OB.dir = 1; renderStep();
+        noterFil(s, skipped); OB.idx++; OB.dir = 1; renderStep();
       },
-      prev() { if (OB.returnTo) { const vs = visibleSteps(OB.A, OB.only); OB.idx = vs.findIndex(x => x.id === OB.returnTo); OB.returnTo = null; } else OB.idx--; OB.dir = -1; renderStep(); },
-      goto(id, fromBilan) { const vs = visibleSteps(OB.A, OB.only); const i = vs.findIndex(x => x.id === id); if (i < 0) return; if (fromBilan || s.id === 'faisabilite') OB.returnTo = s.id; OB.idx = i; OB.dir = -1; renderStep(); },
+      prev() { if (OB.fil) OB.fil.pop(); if (OB.returnTo) { const vs = visibleSteps(OB.A, OB.only); OB.idx = vs.findIndex(x => x.id === OB.returnTo); OB.returnTo = null; } else OB.idx--; OB.dir = -1; renderStep(); },
+      goto(id, fromBilan) { OB.fil = []; const vs = visibleSteps(OB.A, OB.only); const i = vs.findIndex(x => x.id === id); if (i < 0) return; if (fromBilan || s.id === 'faisabilite') OB.returnTo = s.id; OB.idx = i; OB.dir = -1; renderStep(); },
       finish: () => finishOnboarding(),
       rerender: () => renderStep()
     };
