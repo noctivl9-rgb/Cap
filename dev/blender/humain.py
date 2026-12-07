@@ -23,8 +23,11 @@ addon_utils.enable('bl_ext.user_default.mpfb', default_set=True)
 sc = bpy.context.scene
 
 # Homme sportif, proportions moyennes
+SEXE = os.environ.get('CAP_SEXE', 'h')
 macro = {'gender': 1.0, 'age': 0.45, 'muscle': 0.78, 'weight': 0.5, 'proportions': 0.7, 'height': 0.55, 'cupsize': 0.5, 'firmness': 0.5,
          'race': {'asian': 0.33, 'caucasian': 0.34, 'african': 0.33}}
+if SEXE == 'f':  # femme sportive
+    macro.update({'gender': 0.0, 'muscle': 0.62, 'height': 0.5, 'cupsize': 0.45, 'firmness': 0.6})
 corps = HumanService.create_human(macro_detail_dict=macro)
 rig = HumanService.add_builtin_rig(corps, 'game_engine')
 corps.name = 'Humain'
@@ -117,7 +120,8 @@ def jambes_ik():
     ik('calf_l', PG, GG, ANG); ik('calf_r', PD, GD, ANG)
 def pieds_fixes():
     for e, n in ((PG, 'foot_l'), (PD, 'foot_r')): e.location = OS[n].head_local
-def lisse(p):  # 0 → 1 → 0 sur une répétition, départ et arrivée doux
+def lisse(p):  # 0 → 1 → 0 sur une répétition, départ et arrivée doux, petit temps d'arrêt aux deux bouts
+    p = min(1.0, max(0.0, (p % 1.0 - 0.03) / 0.94))
     return (1 - math.cos(2 * math.pi * p)) / 2
 
 EX = {}
@@ -284,3 +288,95 @@ if QUOI == 'repos':
     viser((0, 0, 0.9), az=30, el=8); cam_d.ortho_scale = 2.2
     sc.render.filepath = os.path.join(OUT, 'repos.png')
     bpy.ops.render.render(write_still=True)
+
+# ---------------------------------------------------------------- export pour le moteur 3D de l'appli
+# humain-<sexe>.bin : maillage (sans les aides MakeHuman), os, poids, 4 formes (gros, mince, musclé, peu musclé),
+# et pour chaque exercice une répétition échantillonnée (rotation + position de chaque os, repère du corps),
+# plus les agrès (barres, disques) image par image. humain-<sexe>.json : l'index de tout ça.
+if QUOI == 'export':
+    import struct, json
+    from bl_ext.user_default.mpfb.services.targetservice import TargetService
+    from bl_ext.user_default.mpfb.entities.objectproperties import HumanObjectProperties
+    F = int(os.environ.get('CAP_F', '48'))
+    me = corps.data
+    gi = {g.name: g.index for g in corps.vertex_groups}
+    corps_g = gi['body']
+    garde = [v.index for v in me.vertices if any(g.group == corps_g and g.weight > 0.5 for g in v.groups)]
+    nouv = {o: n for n, o in enumerate(garde)}
+    tris = []
+    me.calc_loop_triangles()
+    for t in me.loop_triangles:
+        if all(v in nouv for v in t.vertices): tris.append([nouv[v] for v in t.vertices])
+    os_noms = [b.name for b in rig.data.bones]; oi = {n: i for i, n in enumerate(os_noms)}
+    inf = []
+    for o in garde:
+        ws = sorted([(g.weight, oi[corps.vertex_groups[g.group].name]) for g in me.vertices[o].groups if corps.vertex_groups[g.group].name in oi and g.weight > 0.001], reverse=True)[:4]
+        tot = sum(w for w, _ in ws) or 1
+        ws = [(w / tot, j) for w, j in ws] + [(0, 0)] * (4 - len(ws))
+        inf.append(ws)
+    def forme():  # positions du maillage avec les formes MakeHuman, sans os ni lissage
+        etats = [(m, m.show_viewport) for m in corps.modifiers]
+        for m, _ in etats: m.show_viewport = False
+        dg = bpy.context.evaluated_depsgraph_get(); ev = corps.evaluated_get(dg); m2 = ev.to_mesh()
+        pts = [m2.vertices[o].co.copy() for o in garde]; ev.to_mesh_clear()
+        for m, v in etats: m.show_viewport = v
+        return pts
+    base = forme()
+    def variante(**k):
+        for n, v in k.items(): HumanObjectProperties.set_value(n, v, entity_reference=corps)
+        TargetService.reapply_macro_details(corps); maj()
+        pts = forme()
+        for n in k: HumanObjectProperties.set_value(n, macro[n], entity_reference=corps)
+        TargetService.reapply_macro_details(corps); maj()
+        return [a - b for a, b in zip(pts, base)]
+    formes = {'gros': variante(weight=1.0), 'mince': variante(weight=0.0), 'muscle': variante(muscle=1.0), 'fin': variante(muscle=0.15)}
+    # normales lissées du maillage de base
+    nor = [Vector((0, 0, 0)) for _ in garde]
+    for a, b, c in tris:
+        n = (base[b] - base[a]).cross(base[c] - base[a])
+        for i in (a, b, c): nor[i] += n
+    nor = [n.normalized() if n.length > 0 else Vector((0, 0, 1)) for n in nor]
+    repos = []
+    for b in rig.data.bones:
+        m = b.matrix_local; q = m.to_quaternion(); t = m.translation
+        repos.append([q.x, q.y, q.z, q.w, t.x, t.y, t.z])
+    clips = {}
+    for nom in EX:
+        for pb in P.bones:
+            for c in list(pb.constraints): pb.constraints.remove(c)
+        for o in [o for o in sc.objects if o.name.startswith(('Barre', 'Montant', 'Disque'))]: bpy.data.objects.remove(o)
+        EX[nom](0, prep=True)
+        agres = [o for o in sc.objects if o.name.startswith(('Barre', 'Montant', 'Disque'))]
+        images, ag = [], []
+        for i in range(F):
+            EX[nom](i / F); maj()
+            fr_ = []
+            for pb in P.bones:
+                m = pb.matrix; q = m.to_quaternion(); t = m.translation
+                fr_.append([q.x, q.y, q.z, q.w, t.x, t.y, t.z])
+            images.append(fr_)
+            ag.append([[o.location.x, o.location.y, o.location.z] for o in agres])
+        clips[nom] = {'images': images, 'agres': [{'r': o.dimensions.x / 2 / max(o.scale.x, 1e-6) * o.scale.x, 'h': o.dimensions.z, 'rot': list(o.rotation_euler.to_quaternion())} for o in agres], 'agpos': ag}
+        print('FAIT', nom)
+    # écriture binaire (petit-boutiste) : tout quantifié en entiers
+    buf = bytearray(); idx = {}
+    def bloc(nom, fmt, valeurs):
+        while len(buf) % 4: buf.append(0)
+        idx[nom] = [len(buf), len(valeurs), fmt]; buf.extend(struct.pack('<%d%s' % (len(valeurs), fmt), *valeurs))
+    S_POS = 16384; bloc('pos', 'h', [int(round(c * S_POS)) for v in base for c in v])
+    bloc('nor', 'b', [int(round(c * 127)) for v in nor for c in v])
+    bloc('os', 'B', [j for ws in inf for _, j in ws])
+    bloc('poids', 'B', [int(round(w * 255)) for ws in inf for w, _ in ws])
+    bloc('tri', 'H', [i for t in tris for i in t])
+    for k, d in formes.items(): bloc('f_' + k, 'h', [int(round(c * S_POS)) for v in d for c in v])
+    for nom, c in clips.items():
+        bloc('c_' + nom, 'h', [int(round(x * (32767 if j < 4 else 8192))) for fr_ in c['images'] for b in fr_ for j, x in enumerate(b)])
+    tete = {'version': 1, 'sexe': SEXE, 'echPos': S_POS, 'echT': 8192, 'nv': len(garde), 'nt': len(tris), 'os': os_noms,
+            'parents': [os_noms.index(b.parent.name) if b.parent else -1 for b in rig.data.bones], 'repos': [[round(x, 5) for x in r] for r in repos],
+            'blocs': idx, 'formes': list(formes), 'images': F,
+            'clips': {n: {'agres': c['agres'], 'agpos': [[[round(x, 4) for x in p] for p in a] for a in c['agpos']]} for n, c in clips.items()},
+            'licence': 'Maillage et squelette MakeHuman (CC0) via MPFB ; animations Cap.'}
+    nomf = os.path.join(OUT, 'humain-' + SEXE)
+    open(nomf + '.bin', 'wb').write(bytes(buf))
+    json.dump(tete, open(nomf + '.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    print('EXPORT', len(garde), 'sommets', len(tris), 'triangles', len(buf) // 1024, 'Ko')

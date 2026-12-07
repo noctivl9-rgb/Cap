@@ -58,6 +58,29 @@
     };
   }
 
+  // Humain : en 3D temps réel si possible (forme et peau du scanner), sinon les images rendues.
+  function avatar() {
+    const p = (U() && U().S.profil) || {}, a = p.avatar || {};
+    return { sexe: a.sexe || (p.sexe === 'F' ? 'f' : 'h'), peau: a.peau || null, forme: { corpulence: a.corpulence || 0, muscle: a.muscle || 0 } };
+  }
+  function humain(id, o) {
+    o = o || {};
+    if (window.CapHumain3D && window.CapHumain3D.ok()) {
+      const av = avatar(), h3 = window.CapHumain3D.creer(Object.assign({ exo: id }, av, o));
+      h3.el.classList.add('nv-humain');
+      let fallback = null;
+      h3.pret.catch(() => { const sp = sprite(id, o); fallback = sp; if (h3.el.parentNode) h3.el.parentNode.replaceChild(sp.el, h3.el); });
+      return {
+        el: h3.el, est3d: true,
+        avancer: n => fallback ? fallback.avancer(n * 2) : h3.avancer(n),
+        changer: nid => fallback ? fallback.changer(nid) : h3.changer(nid),
+        arreter: () => { h3.arreter(); if (fallback) fallback.arreter(); },
+        forme: f => h3.forme(f), peau: c => h3.peau(c)
+      };
+    }
+    return sprite(id, o);
+  }
+
   // Règle fine (crans), glisser avec élan, aimantée sur chaque valeur
   function regle(o) {
     const cv = document.createElement('canvas'); cv.className = 'nv-regle'; cv.tabIndex = 0;
@@ -105,7 +128,7 @@
   // ---------------------------------------------------------------- calculs
   function niveauDe(ex, v, p) {
     if (v === null || v === undefined) return null;
-    const s = (p.sexe === 'femme' || p.sexe === 'f') ? ex.lvl.f : ex.lvl.h;
+    const s = p.sexe === 'F' ? ex.lvl.f : ex.lvl.h;
     const x = ex.rel ? (p.poids ? v / p.poids : null) : v;
     if (x === null) return null;
     return x >= s[1] ? 3 : x >= s[0] ? 2 : 1;
@@ -160,16 +183,16 @@
       const ex = EXOS[i];
       [].forEach.call(barres.children, (b, k) => b.classList.toggle('on', k <= i));
       titre.textContent = ex.q; titre.classList.remove('entre'); void titre.offsetWidth; titre.classList.add('entre');
-      // fondu de l'ancien humain vers le nouveau
-      const vieux = hum; hum = sprite(ex.id, { duree: ex.id === 'souleve_terre' ? 2800 : 2200 });
-      scene.appendChild(hum.el); hum.el.classList.add('entre');
-      if (vieux) { vieux.el.classList.add('part'); setTimeout(() => { vieux.arreter(); vieux.el.remove(); }, 420); }
+      // fondu : l'humain disparaît, change d'exercice, réapparaît
+      if (!hum) { hum = humain(ex.id); scene.appendChild(hum.el); hum.el.classList.add('entre'); }
+      else if (hum.est3d) { const hh = hum; hh.el.classList.remove('entre'); hh.el.classList.add('part'); setTimeout(() => { hh.changer(ex.id); hh.el.classList.remove('part'); void hh.el.offsetWidth; hh.el.classList.add('entre'); }, 380); }
+      else { const vieux = hum; hum = humain(ex.id); scene.appendChild(hum.el); hum.el.classList.add('entre'); vieux.el.classList.add('part'); setTimeout(() => { vieux.arreter(); vieux.el.remove(); }, 420); }
       const v0 = rep[ex.id] !== undefined && rep[ex.id] !== null ? rep[ex.id] : ancien[ex.id] !== undefined && ancien[ex.id] !== null ? ancien[ex.id] : ex.dep;
       unite.textContent = ex.unite;
       zoneRegle.textContent = '';
       rg = regle({ min: ex.min, max: ex.max, pas: ex.pas, val: v0, dec: ex.dec, unite: ex.unite, change: (v, d) => {
         nombre.textContent = fr(v, v % 1 ? 1 : 0);
-        if (d && hum) hum.avancer(d * (ex.pas >= 2 ? 1.5 : 2)); // l'humain avance avec la règle
+        if (d && hum) hum.avancer(d * (ex.pas >= 2 ? 0.75 : 1)); // l'humain avance avec la règle
       } });
       rg.el.setAttribute('aria-label', ex.q);
       zoneRegle.appendChild(rg.el);
@@ -212,5 +235,5 @@
     question(0);
   }
 
-  window.CapNiveau = { ouvrir, sprite, cible, spritePour, calculer, EXOS };
+  window.CapNiveau = { ouvrir, sprite, humain, avatar, cible, spritePour, calculer, EXOS };
 })();

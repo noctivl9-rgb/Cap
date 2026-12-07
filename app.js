@@ -33,6 +33,7 @@
     chat: '<path d="M4 5h16v11H9l-5 4z"/>', drop: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>', run: '<circle cx="15" cy="4.5" r="1.8"/><path d="M5 20l4-5 3 2 1-4M8 11l3-3 4 1 2 3 3 1M12 13l-1 4"/>',
     pause: '<path d="M9 6v12M15 6v12"/>', compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>', person: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>', book: '<path d="M5 4h9a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h9"/>', image: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M5 18l5-5 3 3 2-2 4 4"/>',
     scan: '<path d="M4 8.5V6.5A2.5 2.5 0 0 1 6.5 4h2M15.5 4h2A2.5 2.5 0 0 1 20 6.5v2M20 15.5v2a2.5 2.5 0 0 1-2.5 2.5h-2M8.5 20h-2A2.5 2.5 0 0 1 4 17.5v-2"/><circle cx="12" cy="12" r="3"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>', lock: '<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
     camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/>'
   };
   const icon = (n, cls) => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'i' + (cls ? ' ' + cls : '')); s.setAttribute('aria-hidden', 'true'); s.innerHTML = PATHS[n] || ''; return s; };
@@ -1131,7 +1132,7 @@
   // Test de niveau avec l'humain 3D (niveau.js) : carte d'entrée dans Corps › Programme
   function carteNiveau() {
     if (!window.CapNiveau) return null;
-    const tn = (S.profil || {}).testNiveau, hum = window.CapNiveau.sprite('tractions', { duree: 2600 });
+    const tn = (S.profil || {}).testNiveau, hum = window.CapNiveau.humain('tractions');
     return h('button', { class: 'nv-carte press', type: 'button', onclick: () => window.CapNiveau.ouvrir() }, hum.el,
       h('span', { class: 'nv-carte-t' }, h('b', null, tn ? 'Refaire mon test de niveau' : 'Teste ton niveau'), h('small', null, tn ? 'Dernier test le ' + fmtD(tn.date.slice(0, 10)) + ' · ' + ({ debutant: 'Débutant', intermediaire: 'Intermédiaire', avance: 'Avancé' })[tn.global] : 'Pompes, tractions, dips, squat, soulevé de terre : Cap calcule ton point de départ')), icon('chev'));
   }
@@ -1398,6 +1399,7 @@
     const sante = window.CapSante && window.CapSante.lire();
     const raccourcis = [
       window.CapProgres && d.corps ? ra('chart', 'Tes progrès', 'Courbes', () => window.CapProgres.ouvrir()) : null,
+      window.CapScan && d.corps ? ra('scan', 'Ton avatar', p.avatar ? 'Scanné' : 'Scanner mon corps', () => window.CapScan.ouvrir()) : null,
       window.CapVisage && d.corps ? ra('camera', 'Ton visage', 'Avant / après', () => window.CapVisage.ouvrir()) : null,
       window.CapSante && d.corps ? ra('heart', 'Santé', sante ? sante.n + ' jours importés' : 'Importer', () => window.CapSante.ouvrir()) : null,
       window.CapVerrou ? ra(null, 'Code privé', vActif ? 'Activé' : 'Désactivé', () => (vActif ? window.CapVerrou.retirer(ok => { if (ok) { toast('Code privé retiré'); renderMain(); } }) : window.CapVerrou.choisir(ok => { if (ok) { toast('Code privé activé'); renderMain(); } })), '<svg viewBox="0 0 24 24" class="i"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>') : null].filter(Boolean);

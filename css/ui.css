@@ -1,0 +1,51 @@
+/* Cap — composants communs : UN seul style de bouton dans toute l'appli (même hauteur, même arrondi, même typo).
+ * .ui-btn      bouton principal (blanc sur fond sombre)    .ui-btn.sec  bouton secondaire (gris)
+ * .ui-lien     action discrète en texte                    .ui-rond     bouton rond (retour, fermer)
+ * .ui-seg      choix en pilules                             */
+.ui-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 54px; padding: 0 22px; border: 0; border-radius: 27px;
+  background: #fff; color: #000; font: 600 17px/1 "Inter Cap", Inter, -apple-system, system-ui, sans-serif; letter-spacing: -.01em; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: transform .15s cubic-bezier(.3,.7,.4,1), opacity .2s, background .2s; }
+.ui-btn:active { transform: scale(.975); }
+.ui-btn:disabled { background: #2a2b2f; color: rgba(235,235,245,.35); cursor: default; transform: none; }
+.ui-btn.sec { background: #1c1c1e; color: #fff; }
+.ui-btn.petit { width: auto; height: 40px; padding: 0 16px; border-radius: 20px; font-size: 15px; }
+.ui-btn svg.i { width: 20px; height: 20px; }
+.ui-lien { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; background: none;
+  color: rgba(235,235,245,.6); font: 500 15px/1 "Inter Cap", Inter, -apple-system, system-ui, sans-serif; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ui-lien:active { opacity: .6; }
+.ui-rond { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: 50%; background: #1c1c1e; color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ui-rond svg, .ui-rond svg.i { width: 20px; height: 20px; }
+.ui-seg { display: flex; gap: 4px; padding: 3px; border-radius: 999px; background: #1c1c1e; }
+.ui-seg button { flex: 1; height: 36px; border: 0; border-radius: 999px; background: none; color: rgba(235,235,245,.6); font: 600 14px/1 "Inter Cap", Inter, -apple-system, system-ui, sans-serif; cursor: pointer; transition: background .25s, color .25s; }
+.ui-seg button.on { background: #fff; color: #000; }
+
+/* Scanner du corps (scan.js) */
+.sc3 { position: fixed; inset: 0; z-index: 75; display: flex; flex-direction: column; background: #000; color: #f5f5f7; color-scheme: dark;
+  font-family: "Inter Cap", Inter, -apple-system, "Helvetica Neue", Arial, sans-serif; animation: nv-in .42s cubic-bezier(.22,1,.36,1) both; }
+.sc3.sort { animation: nv-out .34s cubic-bezier(.4,0,1,1) both; }
+.sc3-haut { display: flex; justify-content: space-between; align-items: center; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 6px; }
+.sc3-corps { flex: 1; overflow-y: auto; display: flex; flex-direction: column; padding: 4px 22px 0; max-width: 520px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.sc3-bas { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 22px calc(12px + env(safe-area-inset-bottom, 0px)); max-width: 520px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.sc3-avatar { display: grid; place-items: center; min-height: 0; }
+.sc3-avatar .nv-humain { width: min(64vw, 260px, 34vh); }
+.sc3-t { margin: 8px 0 0; font-size: 32px; font-weight: 700; letter-spacing: -.035em; line-height: 1.08; }
+.sc3-s { margin: 10px 0 0; font-size: 15px; line-height: 1.45; color: rgba(235,235,245,.62); }
+.sc3-pts { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.sc3-pts li { display: flex; align-items: center; gap: 12px; font-size: 15px; color: rgba(235,235,245,.85); }
+.sc3-pts svg.i { width: 22px; height: 22px; flex: none; color: #fff; }
+.sc3-cam { position: relative; flex: 1; min-height: 300px; border-radius: 26px; overflow: hidden; background: #0b0b0d; }
+.sc3-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sc3-guide { position: absolute; inset: 6% 18%; display: grid; place-items: center; color: rgba(255,255,255,.85); pointer-events: none; }
+.sc3-guide svg { height: 100%; filter: drop-shadow(0 0 6px rgba(0,0,0,.6)); }
+.sc3-compte { position: absolute; inset: 0; display: grid; place-items: center; font-size: 96px; font-weight: 700; color: #fff; text-shadow: 0 4px 30px rgba(0,0,0,.6); pointer-events: none; }
+.sc3-info { margin: 12px 0 0; text-align: center; font-size: 15px; color: rgba(235,235,245,.7); }
+.sc3-duo { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px; }
+.sc3-photo { width: 96px; height: 128px; object-fit: cover; border-radius: 18px; background: #1c1c1e; }
+.sc3-duo .sc3-avatar .nv-humain { width: min(56vw, 240px, 32vh); }
+.sc3 .ui-seg { margin-top: 16px; }
+.sc3-reg { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.sc3-reg span { display: flex; justify-content: space-between; align-items: baseline; }
+.sc3-reg b { font-size: 15px; font-weight: 600; } .sc3-reg small { font-size: 13px; color: rgba(235,235,245,.5); }
+.sc3-range { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 3px; background: #2c2c2e; outline: none; }
+.sc3-range::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+.sc3-range::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; }
