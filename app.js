@@ -750,7 +750,11 @@
     const delai = Math.min(760, 140 + nbMots * 42);
 
     const err = h('div', { class: 'fx-err', role: 'alert' });
-    const nextBtn = h('button', { class: 'btn fx-btn', type: 'button', onclick: () => ctx.next() }, OB.returnTo ? 'Revenir au bilan' : (s.cta || 'Continuer'));
+    const wow = s.id === 'plan' && !OB.returnTo; // dernier bouton du questionnaire : nacré, reflet qui passe, halo bleu, flèche
+    const nextBtn = wow
+      ? h('button', { class: 'btn fx-btn fx-wow', type: 'button', onclick: () => ctx.next() }, h('span', { class: 'fx-wow-t' }, s.cta || 'Continuer'),
+          h('span', { class: 'fx-wow-f', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' }))
+      : h('button', { class: 'btn fx-btn', type: 'button', onclick: () => ctx.next() }, OB.returnTo ? 'Revenir au bilan' : (s.cta || 'Continuer'));
     const etat = () => {
       const msg = s.check ? s.check(OB.A) : null;
       const vErr = s.f.map(f => E.valider(f, OB.A[f])).filter(Boolean)[0];
