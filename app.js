@@ -603,12 +603,13 @@
   let OB = null; // { A, idx, dir, returnTo, only }
   // Questionnaire court : seules les questions indispensables au plan sont posées au départ. Les autres reçoivent
   // une valeur prudente (DEFAUTS), signalée dans le bilan, et se règlent plus tard dans Profil › Tes réponses.
-  const ESSENTIEL = ['domaines', 'age', 'sexe', 'taille', 'poids', 'objectif', 'cible', 'delai', 'faisabilite', 'jours', 'regime',
-    'revenus', 'fixes', 'variables', 'epargne', 'reve', 'reveAnnee', 'competences', 'heuresProjet', 'pays', 'bilan', 'plan'];
+  // Uniquement le corps et la nutrition : pas de questions d'argent, de dépenses ni de projet au départ.
+  const ESSENTIEL = ['age', 'sexe', 'taille', 'poids', 'objectif', 'cible', 'delai', 'faisabilite', 'jours', 'regime', 'bilan', 'plan'];
   const DEFAUTS = { tempsLibre: 15, activite: 'assis', autreSport: 0, niveau: 'debutant', minutes: 45, lieu: 'salle', prioriteSport: 'auto',
     contraintes: ['aucune'], modeSimple: false, remboursements: 0, capital: 0, materielPro: ['smartphone'],
     experience: 'aucune', aisanceVente: 2, risque: 'faible', formatPref: 'les_deux' };
-  function completerDefauts(A) { Object.keys(DEFAUTS).forEach(k => { if (!has(A[k]) || (Array.isArray(A[k]) && !A[k].length)) A[k] = Array.isArray(DEFAUTS[k]) ? DEFAUTS[k].slice() : DEFAUTS[k]; }); }
+  function completerDefauts(A) { if (!(A.domaines || []).length) A.domaines = ['corps'];
+    Object.keys(DEFAUTS).forEach(k => { if (!has(A[k]) || (Array.isArray(A[k]) && !A[k].length)) A[k] = Array.isArray(DEFAUTS[k]) ? DEFAUTS[k].slice() : DEFAUTS[k]; }); }
   function visibleSteps(A, only) { return STEPS.filter(s => (!s.when || s.when(A)) && (!only || only.indexOf(s.id) >= 0 || s.id === 'bilan' || s.id === 'plan') && (only || !OB || !OB.court || ESSENTIEL.indexOf(s.id) >= 0)); }
   function startOnboarding(A, opts) {
     opts = opts || {};
@@ -636,7 +637,7 @@
       h('div', { class: 'wl-brand', html: L.wordmark({ markSize: 22, mode: 'dark', color: 'var(--ink)' }) }),
       h('div', { class: 'wl-stage' }, h('span', { class: 'wl-halo', 'aria-hidden': 'true' }), hero),
       h('h1', { class: 'wl-title' }, 'Ta prochaine version commence ici.'),
-      h('p', { class: 'wl-sub' }, 'Un plan construit autour de toi. Pour ton corps, ton argent et tes ambitions.'),
+      h('p', { class: 'wl-sub' }, 'Un plan construit autour de toi : ton corps, ce que tu manges, ton rythme.'),
       h('div', { class: 'ob-bar' }, h('div', { class: 'in wl-cta' }, sk.el, h('p', { class: 'foot wl-foot' }, 'Environ 3 minutes. Tes réponses restent privées.')))));
     window.scrollTo(0, 0);
     setTimeout(() => reflet(sheen), 650);
