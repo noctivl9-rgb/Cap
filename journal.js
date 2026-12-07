@@ -74,7 +74,7 @@
   // ================================================================ Accueil nutrition
   // Mise en page : titre, carte calories + macros, carte eau (10 verres), journal en fil chronologique.
   const DEFAUT_OBJ = { kcal: 1850, p: 150, c: 200, f: 50 };
-  const EAU_VERRE = 250, EAU_VERRES = 10, EAU_OBJ = EAU_VERRE * EAU_VERRES;
+  const EAU_VERRE = 250; // objectif d'eau : selon le poids (E.objectifEau, 30 ml par kg), en verres de 25 cl
   const DATE_OBJ = '2027-01-31', POIDS_OBJ = 64;
   const COUL = { p: '#6D4AFF', c: '#0EA5A4', f: '#F59E0B', eau: '#3B9EFF' };
   const HEURE_DEF = { petitdej: '08:00', dejeuner: '12:30', collation: '16:30', diner: '20:00' };
@@ -163,6 +163,7 @@
     }));
   }
   function carteVerres(j) {
+    const EAU_OBJ = E.objectifEau(poidsActuel()), EAU_VERRES = Math.ceil(EAU_OBJ / EAU_VERRE);
     const ml = j.eauMl, plein = Math.min(EAU_VERRES, Math.floor(ml / EAU_VERRE));
     const setE = async v => { const jj = journal(jour); const avant = jj.eauMl; jj.eauMl = Math.max(0, v); try { await saveJournal(jour, jj); if (avant < EAU_OBJ && jj.eauMl >= EAU_OBJ && window.CapSon) window.CapSon.jouer('objectif'); } catch (e) { U.toast('Échec, réessaie'); } };
     const verres = [];
@@ -176,7 +177,7 @@
         h('span', { class: 'nb-eau-i' }, icon('drop')), h('b', null, 'Eau'),
         h('span', { class: 'nb-eau-t' }, compteur('eau-' + jour, ml, v => litres(Math.round(v / 10) * 10)), ' / ' + litres(EAU_OBJ) + ' L'),
         h('button', { class: 'nb-plus press', type: 'button', 'aria-label': 'Ajouter un verre de 25 cl', onclick: () => setE(ml + EAU_VERRE) }, icon('plus'))),
-      h('div', { class: 'nb-verres', role: 'group', 'aria-label': 'Verres de 25 cl' }, verres));
+      h('div', { class: 'nb-verres', role: 'group', 'aria-label': 'Verres de 25 cl', style: 'grid-template-columns:repeat(' + (EAU_VERRES > 10 ? Math.ceil(EAU_VERRES / 2) : EAU_VERRES) + ',minmax(0,1fr))' }, verres));
   }
   function filJournal(d, j) {
     const t = today(), O = E.ORDRE_CRENEAUX;
