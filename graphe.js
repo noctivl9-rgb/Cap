@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   const NS = 'http://www.w3.org/2000/svg', JOUR = 864e5;
-  const PLAGES = [['7 j', 7], ['30 j', 30], ['90 j', 90], ['Tout', 0]];
+  const PLAGES = [['1S', 7], ['1M', 30], ['3M', 90], ['1A', 365], ['Tout', 0]];
   const el = (tag, at, parent) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (parent) parent.appendChild(e); return e; };
   const div = (cls, txt) => { const d = document.createElement('div'); d.className = cls; if (txt !== undefined) d.textContent = txt; return d; };
   const fr = (v, dec) => Number(v).toLocaleString('fr-FR', { minimumFractionDigits: dec || 0, maximumFractionDigits: dec || 0 });
@@ -33,23 +33,26 @@
   }
 
   function creer(o) {
-    let series = o.series || [], ip = o.plage === undefined ? 1 : o.plage, vu = {}, H = o.hauteur || 190;
-    series.forEach(s => { vu[s.cle] = !o.visibles || o.visibles.indexOf(s.cle) >= 0; }); // au départ : les courbes demandées (lisible), les autres d'un geste
+    let series = o.series || [], ip = o.plage === undefined ? 1 : o.plage, H = o.hauteur || 190;
+    // Une seule courbe à la fois (comme Revolut) : les pastilles changent de courbe, elles ne s'empilent pas
+    let choix = (o.visibles && o.visibles[0]) || ((series.find(s => s.pts.length) || series[0] || {}).cle);
     const racine = div('gr');
     const tete = div('gr-tete'), teteD = div('gr-date'), teteV = div('gr-vals');
     tete.append(teteD, teteV);
     const zone = div('gr-zone');
     const svg = el('svg', { class: 'gr-svg', 'aria-hidden': 'true' }, zone);
     const grille = el('g', { class: 'gr-grille' }, svg), courbes = el('g', {}, svg), curseur = el('line', { class: 'gr-curseur', y1: 0 }, svg), points = el('g', {}, svg);
+    const idc = 'grc' + Math.random().toString(36).slice(2, 8), clip = el('clipPath', { id: idc }, el('defs', {}, svg)), clipR = el('rect', { x: 0, y: -20, height: 999, width: 9999 }, clip);
     const axe = div('gr-axe'), vide = div('gr-vide', 'Pas encore assez de mesures sur cette période.');
     zone.append(axe, vide);
     const pastilles = div('gr-pastilles'), seg = div('gr-seg');
     const btnP = PLAGES.map((p, i) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = p[0]; b.addEventListener('click', () => { ip = i; dessiner(true); }); seg.appendChild(b); return b; });
-    racine.append(tete, zone, seg, pastilles);
+    racine.append(pastilles, tete, zone, seg);
+    const delta = div('gr-delta'); tete.insertBefore(delta, teteD);
     zone.setAttribute('role', 'img');
 
     let geo = null, jourSel = null;
-    function visibles() { return series.filter(s => vu[s.cle] && s.pts.length); }
+    function visibles() { const s = series.find(x => x.cle === choix && x.pts.length) || series.find(x => x.pts.length); if (s) choix = s.cle; return s ? [s] : []; }
     function bornes() {
       const tous = visibles().flatMap(s => s.pts.map(p => p[0]));
       if (!tous.length) return null;
@@ -61,11 +64,11 @@
       pastilles.textContent = '';
       if (series.length < 2) return;
       series.forEach(s => {
-        const b = document.createElement('button'); b.type = 'button'; b.className = 'gr-pas' + (vu[s.cle] ? ' on' : '') + (s.pts.length ? '' : ' vide');
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'gr-pas' + (s.cle === choix ? ' on' : '') + (s.pts.length ? '' : ' vide');
         b.style.setProperty('--c', s.couleur); b.disabled = !s.pts.length;
-        b.setAttribute('aria-pressed', String(!!vu[s.cle]));
+        b.setAttribute('aria-pressed', String(s.cle === choix));
         b.innerHTML = '<i></i>'; b.append(s.nom);
-        b.addEventListener('click', () => { if (visibles().length === 1 && vu[s.cle]) return; vu[s.cle] = !vu[s.cle]; pastillesMaj(); dessiner(true); });
+        b.addEventListener('click', () => { if (s.cle === choix) return; choix = s.cle; pastillesMaj(); dessiner(true); });
         pastilles.appendChild(b);
       });
     }
@@ -75,7 +78,6 @@
       const W = zone.clientWidth || 320, B = bornes();
       svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); svg.setAttribute('height', H);
       grille.textContent = ''; courbes.textContent = ''; points.textContent = ''; axe.textContent = '';
-      [0.18, 0.5, 0.82].forEach(f => el('line', { x1: 0, x2: W, y1: (H * f).toFixed(1), y2: (H * f).toFixed(1) }, grille));
       curseur.setAttribute('y2', H); curseur.style.opacity = 0;
       geo = null;
       const vis = visibles();
@@ -91,15 +93,17 @@
         if (p.length >= 2) {
           const grad = 'gr-' + s.cle + Math.random().toString(36).slice(2, 7);
           const defs = el('defs', {}, courbes), lg = el('linearGradient', { id: grad, x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-          el('stop', { offset: 0, 'stop-color': s.couleur, 'stop-opacity': vis.length > 1 ? .10 : .22 }, lg); el('stop', { offset: 1, 'stop-color': s.couleur, 'stop-opacity': 0 }, lg);
+          el('stop', { offset: 0, 'stop-color': s.couleur, 'stop-opacity': .3 }, lg); el('stop', { offset: 1, 'stop-color': s.couleur, 'stop-opacity': 0 }, lg);
           const d = chemin(xy);
-          el('path', { d: d + ' L' + xy[xy.length - 1][0].toFixed(1) + ' ' + H + ' L' + xy[0][0].toFixed(1) + ' ' + H + ' Z', fill: 'url(#' + grad + ')', class: 'gr-aire' }, courbes);
-          const ln = el('path', { d, class: 'gr-ligne' + (geo.lignes.length ? ' sec' : ''), stroke: s.couleur }, courbes);
+          el('path', { d: d + ' L' + xy[xy.length - 1][0].toFixed(1) + ' ' + H + ' L' + xy[0][0].toFixed(1) + ' ' + H + ' Z', fill: 'url(#' + grad + ')', class: 'gr-aire', 'clip-path': 'url(#' + idc + ')' }, courbes);
+          if (!geo.lignes.length) el('line', { x1: 0, x2: W, y1: xy[0][1].toFixed(1), y2: xy[0][1].toFixed(1), class: 'gr-depart' }, grille); // repère : valeur de début de période
+          el('path', { d, class: 'gr-ligne gr-terne' + (geo.lignes.length ? ' sec' : ''), stroke: s.couleur }, courbes); // partie après le doigt, atténuée
+          const ln = el('path', { d, class: 'gr-ligne' + (geo.lignes.length ? ' sec' : ''), stroke: s.couleur, 'clip-path': 'url(#' + idc + ')' }, courbes);
           if (anime && !reduit()) { const L = ln.getTotalLength ? ln.getTotalLength() : 600; ln.style.strokeDasharray = L; ln.style.strokeDashoffset = L; ln.getBoundingClientRect(); ln.style.transition = 'stroke-dashoffset .9s cubic-bezier(.22,1,.36,1)'; ln.style.strokeDashoffset = 0; }
         }
         const fin = xy[xy.length - 1];
         el('circle', { cx: fin[0].toFixed(1), cy: fin[1].toFixed(1), r: 3.6, fill: s.couleur, class: 'gr-fin' }, courbes);
-        const pt = el('circle', { r: 5, fill: '#000', stroke: s.couleur, 'stroke-width': 2.4, class: 'gr-pt' }, points); pt.style.opacity = 0;
+        const pt = el('g', { class: 'gr-pt' }, points); el('circle', { r: 11, fill: s.couleur, opacity: .22 }, pt); el('circle', { r: 5, fill: s.couleur, stroke: '#1c1c1e', 'stroke-width': 2 }, pt); pt.style.opacity = 0;
         geo.lignes.push({ s, p, Y, pt });
       });
       // dates en bas : début, milieu, fin
@@ -108,19 +112,29 @@
       jourSel = null; entete(null);
     }
 
-    // En-tête : jour touché, sinon dernière mesure de chaque courbe et variation sur la plage
+    // En-tête (façon Revolut) : grosse valeur de la courbe principale, variation colorée depuis le début de la période,
+    // date ; en glissant, tout suit le jour touché. Les autres courbes en petit dessous.
     function entete(t) {
-      teteV.textContent = '';
-      if (!geo) { teteD.textContent = PLAGES[ip][1] ? PLAGES[ip][1] + ' derniers jours' : 'Depuis le début'; return; }
-      teteD.textContent = t === null ? (PLAGES[ip][1] ? PLAGES[ip][1] + ' derniers jours' : 'Depuis le début') : dateLongue(t);
-      geo.lignes.forEach(L => {
+      teteV.textContent = ''; delta.textContent = ''; delta.className = 'gr-delta';
+      tete.querySelectorAll(':scope > .gr-v').forEach(x => x.remove()); // l'ancienne valeur ne reste pas au-dessus
+      const plage = PLAGES[ip][1] ? ({ 7: 'Cette semaine', 30: 'Ce mois-ci', 90: '3 derniers mois', 365: 'Cette année' })[PLAGES[ip][1]] : 'Depuis le début';
+      if (!geo) { teteD.textContent = plage; return; }
+      teteD.textContent = t === null ? plage : dateLongue(t);
+      geo.lignes.forEach((L, i) => {
         const q = t === null ? L.p[L.p.length - 1] : L.p.find(x => jourDe(x[0]) === t);
-        const b = div('gr-v'); b.style.setProperty('--c', L.s.couleur);
+        const b = div('gr-v' + (i ? '' : ' prin')); b.style.setProperty('--c', L.s.couleur);
         const v = div('gr-n', q ? fr(q[1], L.s.dec) : '—'), u = document.createElement('small'); u.textContent = ' ' + L.s.unite; v.appendChild(u);
-        const k = div('gr-k', L.s.nom);
-        if (t === null && L.p.length >= 2) { const dv = L.p[L.p.length - 1][1] - L.p[0][1]; const e = document.createElement('em'); e.textContent = (dv > 0 ? '+' : dv < 0 ? '−' : '±') + fr(Math.abs(dv), L.s.dec); k.appendChild(e); }
-        b.append(v, k); teteV.appendChild(b);
+        b.append(v);
+        if (i) b.appendChild(div('gr-k', L.s.nom));
+        else if (q && L.p.length >= 2 && q !== L.p[0]) {
+          const dv = q[1] - L.p[0][1], pc = L.p[0][1] ? dv / L.p[0][1] * 100 : 0;
+          const bon = L.s.bon === 'baisse' ? dv < 0 : L.s.bon === 'hausse' ? dv > 0 : null;
+          delta.textContent = (dv > 0 ? '▲ ' : dv < 0 ? '▼ ' : '') + fr(Math.abs(dv), L.s.dec) + ' ' + L.s.unite + ' · ' + fr(Math.abs(pc), 1) + ' %';
+          delta.className = 'gr-delta ' + (Math.abs(dv) < Math.pow(10, -L.s.dec) ? '' : bon === null ? 'neutre' : bon ? 'bon' : 'mauvais');
+        }
+        teteV.appendChild(b);
       });
+      const pr = teteV.firstChild; if (pr) tete.insertBefore(pr, delta);
     }
 
     // Glisser le doigt : calage sur le jour mesuré le plus proche
@@ -132,12 +146,12 @@
       if (best === null) return;
       if (best !== jourSel) { jourSel = best; try { if (navigator.vibrate) navigator.vibrate(3); } catch (er) {} }
       const cx = geo.X(best);
-      curseur.setAttribute('x1', cx); curseur.setAttribute('x2', cx); curseur.style.opacity = 1;
-      geo.lignes.forEach(L => { const q = L.p.find(z => jourDe(z[0]) === best); if (q) { L.pt.setAttribute('cx', geo.X(q[0])); L.pt.setAttribute('cy', L.Y(q[1])); L.pt.style.opacity = 1; } else L.pt.style.opacity = 0; });
+      curseur.setAttribute('x1', cx); curseur.setAttribute('x2', cx); curseur.style.opacity = 1; clipR.setAttribute('width', cx.toFixed(1));
+      geo.lignes.forEach(L => { const q = L.p.find(z => jourDe(z[0]) === best); if (q) { L.pt.setAttribute('transform', 'translate(' + geo.X(q[0]).toFixed(1) + ' ' + L.Y(q[1]).toFixed(1) + ')'); L.pt.style.opacity = 1; } else L.pt.style.opacity = 0; });
       racine.classList.add('gr-actif');
       entete(best);
     }
-    function lacher() { jourSel = null; curseur.style.opacity = 0; if (geo) geo.lignes.forEach(L => { L.pt.style.opacity = 0; }); racine.classList.remove('gr-actif'); entete(null); }
+    function lacher() { jourSel = null; curseur.style.opacity = 0; clipR.setAttribute('width', 9999); if (geo) geo.lignes.forEach(L => { L.pt.style.opacity = 0; }); racine.classList.remove('gr-actif'); entete(null); }
     zone.addEventListener('pointerdown', e => { zone.setPointerCapture && zone.setPointerCapture(e.pointerId); toucher(e); });
     zone.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons || e.pressure) toucher(e); });
     zone.addEventListener('pointerup', lacher); zone.addEventListener('pointercancel', lacher); zone.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') lacher(); });
@@ -151,7 +165,7 @@
     }) : null;
     if (ro) ro.observe(zone); else setTimeout(() => dessiner(true), 50);
     pastillesMaj();
-    return { el: racine, maj(s) { series = s; s.forEach(x => { if (vu[x.cle] === undefined) vu[x.cle] = true; }); pastillesMaj(); dessiner(true); } };
+    return { el: racine, maj(s) { series = s; pastillesMaj(); dessiner(true); } };
   }
   window.CapGraphe = { creer, chemin };
 })();

@@ -6,6 +6,9 @@
   const U = () => window.CapUI, E = () => window.CapEngine;
   const ms = id => new Date(id + 'T12:00').getTime();
 
+  // Pour le poids, « bien » dépend de l'objectif : perdre → baisse en vert, prendre → hausse en vert
+  function sens() { const o = ((U().S || {}).profil || {}).objectif || ''; return /perdre|seche|sèche|mincir/.test(o) ? 'baisse' : /prendre|masse/.test(o) ? 'hausse' : null; }
+
   function series() {
     const S = U().S, J = S.journaux || {};
     const poids = (S.pesees || []).filter(r => r && r.date && typeof r.poids === 'number').map(r => [ms(r.date), r.poids]);
@@ -20,7 +23,7 @@
     (S.seances || []).forEach(l => { if (l.date && l.dureeMin > 0) min[l.date] = (min[l.date] || 0) + l.dureeMin; });
     Object.keys(min).forEach(id => act.push([ms(id), min[id]]));
     return [
-      { cle: 'poids', nom: 'Poids', unite: 'kg', couleur: '#f5f5f7', dec: 1, pts: poids },
+      { cle: 'poids', nom: 'Poids', unite: 'kg', couleur: '#f5f5f7', dec: 1, pts: poids, bon: sens() },
       { cle: 'kcal', nom: 'Calories', unite: 'kcal', couleur: '#ff9f0a', dec: 0, pts: kcal },
       { cle: 'eau', nom: 'Eau', unite: 'L', couleur: '#64d2ff', dec: 1, pts: eau },
       { cle: 'act', nom: 'Activité', unite: 'min', couleur: '#30d158', dec: 0, pts: act }
@@ -48,7 +51,7 @@
 
     const avec = ser.filter(x => x.pts.length).map(x => x.cle), deux = ['poids'].concat(['act', 'pas', 'kcal', 'eau', 'sommeil'].filter(k => avec.indexOf(k) >= 0).slice(0, 1));
     const g = window.CapGraphe.creer({ series: ser, plage: 1, hauteur: 200, visibles: avec.indexOf('poids') >= 0 ? deux : avec.slice(0, 2) });
-    const carteG = h('section', { class: 'pg2-carte' }, g.el, h('p', { class: 'pg2-aide' }, 'Glisse le doigt sur le graphique pour voir chaque jour. Touche une pastille pour ajouter une courbe.'));
+    const carteG = h('section', { class: 'pg2-carte' }, g.el, h('p', { class: 'pg2-aide' }, 'Glisse le doigt sur le graphique pour voir chaque jour. Touche une pastille pour changer de courbe.'));
 
     // Moyennes sur 30 jours
     const lim = Date.now() - 30 * 864e5;

@@ -231,7 +231,7 @@
     m.inscrire({ el: serieN, frame: dt => m.pas(SP, dt), render() { serieN.style.transform = 'scale(' + SP.x.toFixed(3) + ')'; } });
 
     // ---------- Courbe interactive (graphe.js) : on glisse le doigt pour lire chaque pesée
-    const serieP = () => [{ cle: 'poids', nom: 'Poids', unite: D.u, couleur: '#f5f5f7', dec: 1, pts: D.rows.map(r => [ms(r.date), r.poids * D.k]) }];
+    const serieP = () => [{ cle: 'poids', nom: 'Poids', unite: D.u, couleur: '#f5f5f7', dec: 1, pts: D.rows.map(r => [ms(r.date), r.poids * D.k]), bon: (((window.CapUI || {}).S || {}).profil || {}).objectif === 'perdre' ? 'baisse' : (((window.CapUI || {}).S || {}).profil || {}).objectif === 'prendre' ? 'hausse' : null }];
     const gP = window.CapGraphe ? window.CapGraphe.creer({ series: serieP(), plage: 1, hauteur: 170 }) : null;
 
     // ---------- Écran : glisse depuis la droite, cartes en cascade
