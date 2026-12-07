@@ -49,3 +49,25 @@ button.ui-lien, .ui-lien { display: inline-flex; align-items: center; justify-co
 .sc3-range { -webkit-appearance: none; appearance: none; width: 100%; height: 6px; border-radius: 3px; background: #2c2c2e; outline: none; }
 .sc3-range::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
 .sc3-range::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; }
+
+/* ---- Système unique : tous les anciens boutons (.btn, questionnaire, test, séance…) prennent le même dessin que .ui-btn.
+   Plein blanc = action principale ; gris = secondaire ; texte = discret. Pas de dégradé, pas de reflet, pas de halo. */
+:root .btn.btn, :root .fx .fx-btn.fx-btn, :root .nv-go.nv-go { border: 0 !important; border-radius: 999px !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  font-family: "Inter Cap", Inter, -apple-system, system-ui, sans-serif !important; font-weight: 600 !important; letter-spacing: -.01em !important; text-shadow: none !important; }
+.btn.btn::before, .btn.btn::after, .fx .fx-btn.fx-btn::before, .fx .fx-btn.fx-btn::after { display: none !important; }
+.btn.btn:not(.text):not(.small) { min-height: 52px; font-size: 17px; }
+.btn.btn:not(.secondary):not(.tinted):not(.text):not(.danger), .fx .fx-btn.fx-btn:not(:disabled), .nv-go.nv-go.blanc { background: #fff !important; color: #000 !important; }
+.btn.btn:not(.secondary):not(.tinted):not(.text):not(.danger) svg.i, .fx .fx-btn.fx-btn:not(:disabled) svg.i { color: #000 !important; }
+.btn.btn.secondary, .btn.btn.tinted, .nv-go.nv-go:not(.blanc) { background: #1c1c1e !important; color: #fff !important; }
+.btn.btn.secondary svg.i, .btn.btn.tinted svg.i { color: #fff !important; }
+.btn.btn.text { background: none !important; color: rgba(235,235,245,.7) !important; }
+.btn.btn.danger { background: #1c1c1e !important; color: #ff453a !important; }
+.btn.btn.danger-t { color: #ff453a !important; }
+.btn.btn.small { min-height: 40px; font-size: 15px !important; padding: 0 16px; }
+.btn.btn:disabled, .fx .fx-btn.fx-btn:disabled { background: #2a2b2f !important; color: rgba(235,235,245,.35) !important; opacity: 1; }
+.btn.btn:active:not(:disabled), .fx .fx-btn.fx-btn:active:not(:disabled), .nv-go.nv-go:active { transform: scale(.975); }
+/* boutons ronds (retour, fermer, ajouter) : un seul gris, sans relief */
+:root .round:not(.plein), .nv-rond, .pg2-rond, .vz-rond, .ef-rond, .pz-rond, .st2-rond, .fx-rond.fx-rond { background: #1c1c1e !important; color: #fff !important; border: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.round:not(.plein)::before, .round:not(.plein)::after { display: none !important; }
+/* bouton scan du centre de la barre : même gris plat */
+:root .tabbar.nav5 .nav-plus.nav-scan { background: #2c2c2e !important; box-shadow: none !important; }

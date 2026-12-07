@@ -153,6 +153,27 @@
     const ex = EXOS.find(e => e.prog.indexOf(idExo) >= 0); if (!ex) return null;
     return prescription(ex, t.rep[ex.id], U().S.profil || {});
   }
+  // Animation 3D pour chacun des exercices de la bibliothèque : d'abord l'exercice exact, sinon son type de mouvement.
+  const ANIM_ID = {
+    squat_barre: 'squat_barre', front_squat: 'squat_barre', fente_barre: 'fentes', good_morning_barre: 'souleve_terre', sdt_sumo: 'souleve_terre',
+    pont_fessier: 'pont_fessier', hip_thrust: 'pont_fessier', pont_haltere: 'pont_fessier', pont_unilat: 'pont_fessier', pont_banc: 'pont_fessier', curl_serviette: 'pont_fessier',
+    rdl_unilat: 'souleve_terre', swing_haltere: 'souleve_terre', hyperextension: 'souleve_terre',
+    dc_halteres: 'developpe_couche', dc_sol: 'developpe_couche', dc_barre: 'developpe_couche', dc_machine: 'developpe_couche', dc_elastique: 'developpe_couche',
+    di_halteres: 'developpe_couche', di_barre: 'developpe_couche', di_machine: 'developpe_couche', ecarte_halteres: 'developpe_couche',
+    pompes_pieds: 'pompes', pompes_el: 'pompes', pompes_piquees: 'pompes', pompes_piquees_banc: 'pompes', pompes_diamant: 'pompes',
+    dips: 'dips', dips_chaise: 'dips', releve_jambes: 'tractions',
+    crunch: 'crunch', dead_bug: 'crunch', hollow: 'crunch', russian_twist: 'crunch',
+    jumping_jacks: 'jumping_jacks', corde: 'jumping_jacks', burpees: 'jumping_jacks', squat_saute: 'squat', fente_sautee: 'fentes'
+  };
+  const ANIM_PAT = { squat: 'squat', hinge: 'souleve_terre', lunge: 'fentes', push_h: 'pompes', push_inc: 'developpe_couche', push_v: 'developpe_militaire',
+    pull_h: 'rowing', pull_v: 'tractions', ischios: 'pont_fessier', epaules_lat: 'elevations_laterales', bras_flex: 'curl', bras_ext: 'extension_triceps',
+    mollets: 'mollets', core: 'gainage' };
+  const animPour = (idExo, pattern) => {
+    if (!idExo) return null;
+    if (ANIM_ID[idExo]) return ANIM_ID[idExo];
+    if (EXOS.some(e => e.id === idExo)) return idExo;
+    return ANIM_PAT[pattern] || null; // cardio (marche, vélo, course…) : pas d'animation
+  };
   const spritePour = idExo => { const ex = EXOS.find(e => e.id === idExo || e.prog.indexOf(idExo) >= 0); return ex ? ex.id : null; };
 
   // ---------------------------------------------------------------- écran
@@ -235,5 +256,5 @@
     question(0);
   }
 
-  window.CapNiveau = { ouvrir, sprite, humain, avatar, cible, spritePour, calculer, EXOS };
+  window.CapNiveau = { ouvrir, sprite, humain, avatar, cible, spritePour, animPour, calculer, EXOS };
 })();

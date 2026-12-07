@@ -2,5 +2,5 @@
 <style>body{margin:0;background:#000;display:grid;grid-template-columns:repeat(3,1fr);gap:4px}canvas{width:100%;aspect-ratio:1;display:block;background:#000}</style></head>
 <body><script src="../humain3d.js"></script><script>
 const L = new URLSearchParams(location.search), exos = (L.get('exos') || 'pompes,tractions,dips,squat,souleve_terre').split(',');
-CapHumain3D.base = '../'; window.H = exos.map(e => { const h = CapHumain3D.creer({ exo: e, auto: L.get('auto') !== '0' }); document.body.appendChild(h.el); return h; });
+CapHumain3D.base = '../'; window.H = exos.map(e => { const h = CapHumain3D.creer({ exo: e, sexe: L.get('sexe') || 'h', auto: L.get('auto') !== '0' }); document.body.appendChild(h.el); return h; });
 </script></body></html>

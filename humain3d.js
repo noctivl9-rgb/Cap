@@ -22,7 +22,7 @@
     const os = Float32Array.from(lire('os')), poids = Float32Array.from(lire('poids'), v => v / 255), tri = new Uint16Array(lire('tri'));
     const formes = {}; t.formes.forEach(f => { formes[f] = Float32Array.from(lire('f_' + f), v => v * k); });
     const clips = {};
-    Object.keys(t.clips).forEach(n => { const q = lire('c_' + n), d = new Float32Array(q.length); for (let i = 0; i < q.length; i++) d[i] = (i % 7) < 4 ? q[i] / 32767 : q[i] / t.echT; clips[n] = { d, agres: t.clips[n].agres, agpos: t.clips[n].agpos }; });
+    Object.keys(t.clips).forEach(n => { const q = lire('c_' + n), d = new Float32Array(q.length); for (let i = 0; i < q.length; i++) d[i] = (i % 7) < 4 ? q[i] / 32767 : q[i] / t.echT; clips[n] = { d, agres: t.clips[n].agres || [] }; });
     return { t, pos, nor, os, poids, tri, formes, clips, nb: t.os.length, F: t.images };
   }
 
@@ -99,10 +99,31 @@ void main() {
     return { p: b(P), n: b(N), i: ib, nb: I.length };
   }
 
+  function cube(gl) { // cube unité (-0.5 → 0.5), normales par face
+    const P = [], N = [], I = [];
+    [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]].forEach(([ax, sg]) => {
+      const u = (ax + 1) % 3, v = (ax + 2) % 3, b = P.length / 3;
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, c]) => { const q = [0, 0, 0], n = [0, 0, 0]; q[ax] = sg * 0.5; q[u] = a * 0.5; q[v] = c * 0.5; n[ax] = sg; P.push(...q); N.push(...n); });
+      if (sg > 0) I.push(b, b + 1, b + 2, b, b + 2, b + 3); else I.push(b, b + 2, b + 1, b, b + 3, b + 2);
+    });
+    const bf = k => { const x = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, x); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(k), gl.STATIC_DRAW); return x; };
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.STATIC_DRAW);
+    return { p: bf(P), n: bf(N), i: ib, nb: I.length };
+  }
+  // position + rotation (w,x,y,z) d'un agrès à l'image f0→f1 (a = fraction)
+  function agPose(g, f0, f1, a) {
+    if (g.p) return g.p;
+    const p0 = g.f[f0], p1 = g.f[f1], r = p0.map((v, i) => v * (1 - a) + p1[i] * a), l = Math.hypot(r[3], r[4], r[5], r[6]) || 1;
+    for (let i = 3; i < 7; i++) r[i] /= l; return r;
+  }
+
   const ok = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl')); } catch (e) { return false; } };
   const reduit = () => document.documentElement.classList.contains('anim-reduites') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const BLEU = [0.13, 0.24, 1.0];
-  const AZ = { pompes: 66, tractions: 28, dips: 50, squat: 58, souleve_terre: 52 }; // angle de vue par exercice (3/4 face comme la vidéo)
+  // angle de vue par exercice (3/4 face comme la vidéo) et durée d'une répétition (s)
+  const AZ = { pompes: 66, tractions: 28, dips: 50, squat: 58, souleve_terre: 52, squat_barre: 52, developpe_couche: 70, developpe_militaire: 38, rowing: 68,
+    fentes: 60, curl: 34, extension_triceps: 38, elevations_laterales: 18, pont_fessier: 70, crunch: 70, gainage: 66, mollets: 48, jumping_jacks: 16 };
+  const DUREE = { gainage: 4.8, mollets: 1.9, jumping_jacks: 1.25, curl: 2.2, elevations_laterales: 2.4, crunch: 2.0 };
 
   function creer(o) {
     o = o || {};
@@ -115,7 +136,7 @@ void main() {
     const pret = (gl ? charger(o.sexe || 'h') : Promise.reject(new Error('webgl'))).then(d => { D = d; init(); return true; });
 
     function init() {
-      R = { pr: prog(gl, VS, FS), po: prog(gl, VS_O, FS_O), cyl: cylindre(gl, 40) };
+      R = { pr: prog(gl, VS, FS), po: prog(gl, VS_O, FS_O), cyl: cylindre(gl, 40), cube: cube(gl) };
       const mk = (data, dyn) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, dyn ? gl.DYNAMIC_DRAW : gl.STATIC_DRAW); return b; };
       R.pos = mk(new Float32Array(D.pos.length), true); R.nor = mk(D.nor); R.os = mk(D.os); R.poids = mk(D.poids);
       R.tri = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, R.tri); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, D.tri, gl.STATIC_DRAW);
@@ -150,7 +171,7 @@ void main() {
     function cadrer(net) {
       const C = D.clips[exo], F = D.F, nb = D.nb; let lo = [9, 9, 9], hi = [-9, -9, -9];
       for (let f = 0; f < F; f += 4) for (let j = 0; j < nb; j++) { const i = (f * nb + j) * 7; for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], C.d[i + 4 + k]); hi[k] = Math.max(hi[k], C.d[i + 4 + k]); } }
-      C.agpos[0] && C.agres.forEach((g, k) => C.agpos.forEach(fr => { const p = fr[k]; if (g.h < 1.2) for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], p[a] - g.r); hi[a] = Math.max(hi[a], p[a] + g.r); } }));
+      C.agres.forEach(g => { if (Math.max(...g.s) > 1.3) return; const r = g.t === 'b' ? Math.max(...g.s) / 2 : g.s[0]; (g.f || [g.p]).forEach(p => { for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], p[a] - r); hi[a] = Math.max(hi[a], p[a] + r); } }); });
       cam.r = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 0.5 + 0.22;
       cam.boite = [lo, hi];
       // centre moyen du corps sur la répétition : la caméra suit l'écart à ce centre
@@ -200,10 +221,12 @@ void main() {
       if (C.agres.length) {
         gl.disableVertexAttribArray(aJ); gl.disableVertexAttribArray(aW); gl.vertexAttrib4f(aJ, 0, 0, 0, 0); gl.vertexAttrib4f(aW, 1, 0, 0, 0);
         gl.uniform1f(u.uRigide, 1); gl.uniform3fv(u.uCoul, coul === BLEU ? [0.05, 0.12, 0.85] : [0.2, 0.21, 0.24]); gl.uniform1f(u.uBrill, 1);
-        attr(aP, R.cyl.p, 3); attr(aN, R.cyl.n, 3); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, R.cyl.i);
-        C.agres.forEach((g, k) => {
-          const p0 = C.agpos[ph.f0][k], p1 = C.agpos[ph.f1][k], p = [0, 1, 2].map(i => p0[i] * (1 - ph.a) + p1[i] * ph.a);
-          gl.uniformMatrix4fv(u.uM, false, new Float32Array(mat4QTS(g.rot, p, [g.r, g.r, g.h]))); gl.drawElements(gl.TRIANGLES, R.cyl.nb, gl.UNSIGNED_SHORT, 0);
+        let geo = null;
+        C.agres.forEach(g => {
+          const G = g.t === 'b' ? R.cube : R.cyl;
+          if (G !== geo) { geo = G; attr(aP, G.p, 3); attr(aN, G.n, 3); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, G.i); }
+          const r = agPose(g, ph.f0, ph.f1, ph.a);
+          gl.uniformMatrix4fv(u.uM, false, new Float32Array(mat4QTS(r.slice(3), r, g.s))); gl.drawElements(gl.TRIANGLES, G.nb, gl.UNSIGNED_SHORT, 0);
         });
       }
       [aP, aN, aJ, aW].forEach(l => gl.disableVertexAttribArray(l));
@@ -212,7 +235,7 @@ void main() {
       raf = 0; if (!cv.isConnected || !actif) return;
       const dt = dern ? Math.min(50, now - dern) : 16; dern = now;
       if (D) {
-        if (o.auto !== false && !reduit() && now > pauseJusqua) cibleT += dt / 1000 * (D.F / 2.3) * vit;
+        if (o.auto !== false && !reduit() && now > pauseJusqua) cibleT += dt / 1000 * (D.F / (DUREE[exo] || 2.3)) * vit;
         temps += (cibleT - temps) * Math.min(1, dt / 90); // l'humain rattrape la règle en douceur
         dessiner(now);
       }
@@ -230,5 +253,5 @@ void main() {
       jouer
     };
   }
-  window.CapHumain3D = { creer, ok, charger };
+  window.CapHumain3D = { creer, ok, charger, CLIPS: Object.keys(AZ) };
 })();

@@ -1398,7 +1398,7 @@
     const vActif = window.CapVerrou && window.CapVerrou.actif();
     const sante = window.CapSante && window.CapSante.lire();
     const raccourcis = [
-      window.CapProgres && d.corps ? ra('chart', 'Tes progrès', 'Courbes', () => window.CapProgres.ouvrir()) : null,
+      // « Tes progrès » est déjà sur Aujourd’hui et dans Corps › Évolution : pas de doublon ici
       window.CapScan && d.corps ? ra('scan', 'Ton avatar', p.avatar ? 'Scanné' : 'Scanner mon corps', () => window.CapScan.ouvrir()) : null,
       window.CapVisage && d.corps ? ra('camera', 'Ton visage', 'Avant / après', () => window.CapVisage.ouvrir()) : null,
       window.CapSante && d.corps ? ra('heart', 'Santé', sante ? sante.n + ' jours importés' : 'Importer', () => window.CapSante.ouvrir()) : null,

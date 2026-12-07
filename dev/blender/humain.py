@@ -153,6 +153,64 @@ def chercher(f, zcible, a, b):  # recherche dichotomique d'un réglage qui place
         else: a = m
     return (a + b) / 2
 
+
+# ---- outils communs aux nouveaux exercices
+PREF = ('Barre', 'Montant', 'Disque', 'Banc', 'Halt')
+L_HA = (OS['upperarm_l'].tail_local - OS['upperarm_l'].head_local).length
+L_AV = (OS['lowerarm_l'].tail_local - OS['lowerarm_l'].head_local).length
+CHEV = OS['foot_l'].head_local.z
+def _mesures():  # épaisseur du dos et de la poitrine, pour poser le corps sur un banc ou au sol
+    dg = bpy.context.evaluated_depsgraph_get(); ev = corps.evaluated_get(dg); m2 = ev.to_mesh()
+    zs = OS['upperarm_l'].head_local.z
+    dos = max(v.co.y for v in m2.vertices if 0.75 < v.co.z < zs - 0.03 and abs(v.co.x) < 0.16)
+    poit = min(v.co.y for v in m2.vertices if zs - 0.22 < v.co.z < zs - 0.06 and abs(v.co.x) < 0.14)
+    ev.to_mesh_clear(); return dos, poit
+DOS_Y, POIT_Y = _mesures()
+def boite(nom, dims, loc, mat=None):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+    o = bpy.context.active_object; o.name = nom; o.scale = dims
+    o.data.materials.append(mat or mb); return o
+def barre_disques(long=1.75):
+    l = [(cylindre('Barre', 0.016, long, (0, 0, 0), (0, math.radians(90), 0)), 0)]
+    for x, r, ep in ((0.56, 0.225, 0.06), (-0.56, 0.225, 0.06), (0.49, 0.18, 0.05), (-0.49, 0.18, 0.05)):
+        l.append((cylindre('Disque', r, ep, (0, 0, 0), (0, math.radians(90), 0)), x))
+    return l
+def placer(lst, pos):
+    for o, dx in lst: o.location = Vector(pos) + Vector((dx, 0, 0))
+def halteres():
+    h = {}
+    for c in 'lr':
+        h[c] = [(cylindre('Halt%s_m' % c, 0.015, 0.16, (0, 0, 0)), Matrix.Identity(4))]
+        for s_ in (1, -1):
+            h[c].append((cylindre('Halt%s_d' % c, 0.05, 0.034, (0, 0, 0)), Matrix.Translation((s_ * 0.092, 0, 0))))
+    return h
+def tenir(h):  # l'haltère suit la paume, poignée en travers de la main
+    axe = Matrix.Rotation(math.radians(90), 4, 'Y')
+    for c, morceaux in h.items():
+        m = rig.matrix_world @ P.bones['hand_' + c].matrix
+        x, y, z = [m.col[i].to_3d().normalized() for i in range(3)]
+        R = Matrix((x, y, z)).transposed().to_4x4(); R.translation = m.translation + y * MAIN_L + z * 0.035
+        for o, dec in morceaux: o.matrix_world = R @ dec @ axe
+    maj()
+def pied(cote, deg=0):  # pied à plat (orientation de repos), ou pointe en bas de deg degrés
+    pb = P.bones['foot_' + cote]; h = pb.head.copy()
+    m = OS['foot_' + cote].matrix_local.copy(); m.translation = Vector((0, 0, 0))
+    pb.matrix = Matrix.Translation(h) @ Matrix.Rotation(math.radians(deg), 4, 'X') @ m; maj()
+def sur_le_dos(z, y=-0.9):  # allongé sur le dos, tête vers +Y, dos à la hauteur z
+    remise(); pivoter('Root', 'X', -90, (0, 0, 0)); deplacer('Root', (0, y, z + DOS_Y))
+def bras_bas():
+    for c, s_, M, C in (('l', 1, MG, CG), ('r', -1, MD, CD)):
+        sh = tete('upperarm_' + c)
+        M.location = sh + Vector((s_ * 0.07, 0.02, -LONG_BRAS * 0.96)); C.location = sh + Vector((s_ * 0.3, 0.8, -0.3))
+    maj(); main('l', (0.05, 0.02, -1), (-1, 0, 0)); main('r', (-0.05, 0.02, -1), (1, 0, 0)); doigts(18, 10)
+def genoux_devant(dx=0.3):
+    for e, n in ((GG, 'calf_l'), (GD, 'calf_r')):
+        e.location = tete(n) + Vector((dx if n.endswith('l') else -dx, -1.0, 0))
+def jambes_pliees(hanche_y):  # couché sur le dos, pieds à plat au sol, genoux vers le haut
+    for c, s_, E, G in (('l', 1, PG, GG), ('r', -1, PD, GD)):
+        E.location = (s_ * 0.17, hanche_y - 0.42, CHEV)
+        G.location = tete('calf_' + c) + Vector((s_ * 0.15, -0.3, 1.0))
+
 @exo
 def pompes(p, prep=False):
     def poser(inc):
@@ -257,13 +315,211 @@ def souleve_terre(p, prep=False):
     CG.location = sg + Vector((0.6, 0.4, -0.3)); CD.location = sd + Vector((-0.6, 0.4, -0.3))
     maj(); main('l', (0, 0.1, -1), (0, 1, 0)); main('r', (0, 0.1, -1), (0, 1, 0)); doigts(78, 35)
 
-if QUOI in EX or QUOI == 'tous':
-    liste = list(EX) if QUOI == 'tous' else [QUOI]
+@exo
+def squat_barre(p, prep=False):
+    if prep:
+        bras_ik(); jambes_ik(); pieds_fixes(); squat_barre.b = barre_disques(1.9)
+        viser((0, 0, 0.85), az=52, el=9); cam_d.ortho_scale = 2.4; return
+    k = lisse(p)
+    remise(); deplacer('pelvis', (0, 0.17 * k, -0.43 * k)); pivoter('pelvis', 'X', 34 * k); pivoter('neck_01', 'X', -16 * k)
+    pieds_fixes(); genoux_devant(); pied('l'); pied('r')
+    n3, s3 = tete('neck_01'), tete('spine_03'); u = (n3 - s3).normalized(); b = Vector((0, u.z, -u.y))
+    barre = n3 + b * 0.115 - u * 0.10; placer(squat_barre.b, barre)
+    MG.location = barre + Vector((0.40, 0, 0)) - b * 0.03 - u * MAIN_L; MD.location = barre + Vector((-0.40, 0, 0)) - b * 0.03 - u * MAIN_L
+    sg, sd = tete('upperarm_l'), tete('upperarm_r')
+    CG.location = sg + Vector((0.3, 0.6, -0.9)); CD.location = sd + Vector((-0.3, 0.6, -0.9))
+    maj(); main('l', u + Vector((0.04, 0, 0)), b); main('r', u + Vector((-0.04, 0, 0)), b); doigts(78, 35)
+
+@exo
+def developpe_couche(p, prep=False):
+    BANC = 0.44
+    if prep:
+        bras_ik(); jambes_ik()
+        boite('Banc', (0.3, 1.2, 0.08), (0, 0.6, BANC - 0.04)); boite('BancPied', (0.09, 0.9, BANC - 0.08), (0, 0.6, (BANC - 0.08) / 2))
+        developpe_couche.b = barre_disques(1.9)
+        viser((0, -0.1, 0.55), az=72, el=10); cam_d.ortho_scale = 2.5; return
+    k = lisse(p)   # 0 bras tendus → 1 barre sur la poitrine
+    sur_le_dos(BANC, -0.55)
+    pivoter('neck_01', 'X', -6)
+    sg, sd = tete('upperarm_l'), tete('upperarm_r'); y0 = (sg.y + sd.y) / 2
+    haut = sg.z + LONG_BRAS * 0.97 + MAIN_L; bas = BANC + (DOS_Y - POIT_Y) + 0.03
+    barre = Vector((0, y0 - 0.02 - 0.10 * k, haut + (bas - haut) * k)); placer(developpe_couche.b, barre)
+    MG.location = barre + Vector((0.40, 0.035, -MAIN_L)); MD.location = barre + Vector((-0.40, 0.035, -MAIN_L))
+    CG.location = sg + Vector((0.8, 0.05, -0.6)); CD.location = sd + Vector((-0.8, 0.05, -0.6))
+    jambes_pliees(tete('thigh_l').y - 0.12)
+    maj(); main('l', (0.04, 0.15, 1), (0, -1, 0)); main('r', (-0.04, 0.15, 1), (0, -1, 0)); doigts(78, 35); pied('l'); pied('r')
+
+@exo
+def developpe_militaire(p, prep=False):
+    if prep:
+        bras_ik(); developpe_militaire.b = barre_disques(1.75)
+        viser((0, 0, 1.2), az=40, el=6); cam_d.ortho_scale = 2.6; return
+    k = lisse(p)   # 0 barre sur les épaules → 1 bras tendus
+    remise(); pivoter('neck_01', 'X', -12 * math.sin(math.pi * k))
+    sg, sd = tete('upperarm_l'), tete('upperarm_r')
+    zb, zt = sg.z + 0.0, sg.z + LONG_BRAS * 0.97 + MAIN_L
+    yb, yt = sg.y - 0.17, sg.y + 0.0
+    barre = Vector((0, yb + (yt - yb) * k ** 3, zb + (zt - zb) * k)); placer(developpe_militaire.b, barre)
+    MG.location = barre + Vector((0.26, 0.035, -MAIN_L)); MD.location = barre + Vector((-0.26, 0.035, -MAIN_L))
+    CG.location = sg + Vector((0.4, -0.5, -0.6)); CD.location = sd + Vector((-0.4, -0.5, -0.6))
+    maj(); main('l', (0.05, 0.12, 1), (0, -1, 0)); main('r', (-0.05, 0.12, 1), (0, -1, 0)); doigts(78, 35)
+
+@exo
+def rowing(p, prep=False):
+    if prep:
+        bras_ik(); jambes_ik(); pieds_fixes(); rowing.b = barre_disques(1.75)
+        viser((0, -0.1, 0.8), az=70, el=8); cam_d.ortho_scale = 2.3; return
+    k = lisse(p)   # 0 bras tendus → 1 barre au ventre
+    remise(); deplacer('pelvis', (0, 0.13, -0.11)); pivoter('pelvis', 'X', 50); pivoter('neck_01', 'X', -32)
+    pieds_fixes(); genoux_devant(0.32); pied('l'); pied('r')
+    sg, sd = tete('upperarm_l'), tete('upperarm_r')
+    s2, s3 = tete('spine_02'), tete('spine_03'); u = (s3 - s2).normalized(); n = Vector((0, -u.z, u.y))
+    gx = 0.25; dz = math.sqrt(max(0.0, (LONG_BRAS * 0.985) ** 2 - (gx - sg.x) ** 2))
+    bas = Vector((gx, sg.y, sg.z - dz)); bt = s2 + n * 0.16; haut = Vector((gx, bt.y - 0.035, bt.z + MAIN_L))
+    w = bas.lerp(haut, k)
+    MG.location = w; MD.location = Vector((-w.x, w.y, w.z)); placer(rowing.b, (0, w.y + 0.035, w.z - MAIN_L))
+    CG.location = sg + Vector((0.35, 0.7, 0.5)); CD.location = sd + Vector((-0.35, 0.7, 0.5))
+    maj(); main('l', (0, 0.1, -1), (0, 1, 0)); main('r', (0, 0.1, -1), (0, 1, 0)); doigts(78, 35)
+
+@exo
+def fentes(p, prep=False):
+    if prep:
+        bras_ik(); jambes_ik()
+        viser((0, 0, 0.75), az=62, el=8); cam_d.ortho_scale = 2.3; return
+    k = lisse(p)
+    remise(); deplacer('pelvis', (0, 0.02, -0.03 - 0.40 * k))
+    PG.location = OS['foot_l'].head_local + Vector((0, -0.42, 0)); PD.location = OS['foot_r'].head_local + Vector((0, 0.40, 0.05 + 0.03 * k))
+    GG.location = tete('calf_l') + Vector((0.1, -1, 0)); GD.location = tete('calf_r') + Vector((-0.1, -1, -0.3))
+    sg, sd = tete('upperarm_l'), tete('upperarm_r')
+    for c, s_, M, C, sh in (('l', 1, MG, CG, sg), ('r', -1, MD, CD, sd)):
+        hj = tete('thigh_' + c); M.location = Vector((s_ * 0.21, hj.y + 0.01, hj.z + 0.13)); C.location = sh + Vector((s_ * 0.7, 0.5, -0.2))
+    maj(); pied('l'); pied('r', 42)
+    main('l', (0, -1, -0.6), (-1, 0, 0)); main('r', (0, -1, -0.6), (1, 0, 0)); doigts(14, 10)
+
+@exo
+def curl(p, prep=False):
+    if prep:
+        bras_ik(); curl.h = halteres()
+        viser((0, 0, 1.1), az=35, el=6); cam_d.ortho_scale = 2.4; return
+    k = lisse(p)
+    remise(); ds = {}
+    for c, s_, M, C in (('l', 1, MG, CG), ('r', -1, MD, CD)):
+        sh = tete('upperarm_' + c); E = sh + Vector((s_ * 0.035, 0.03, -L_HA * 0.99))
+        th = math.radians(8 + 130 * k); d = Vector((0, -math.sin(th), -math.cos(th))); ds[c] = (d, Vector((0, -math.cos(th), math.sin(th))))
+        M.location = E + d * L_AV * 0.985; C.location = E + Vector((s_ * 0.1, 0.6, -0.1))
+    maj()
+    for c in 'lr': main(c, ds[c][0], ds[c][1])
+    doigts(80, 40); tenir(curl.h)
+
+@exo
+def extension_triceps(p, prep=False):
+    if prep:
+        bras_ik(); extension_triceps.h = halteres()
+        viser((0, 0, 1.35), az=40, el=6); cam_d.ortho_scale = 2.6; return
+    k = lisse(p)   # 0 bras tendus au-dessus de la tête → 1 haltères derrière la tête
+    remise(); ds = {}
+    for c, s_, M, C in (('l', 1, MG, CG), ('r', -1, MD, CD)):
+        sh = tete('upperarm_' + c); E = sh + Vector((s_ * 0.02, -0.04, L_HA * 0.97))
+        ph = math.radians(6 + 112 * k); d = Vector((0, math.sin(ph), math.cos(ph))); ds[c] = d
+        M.location = E + d * L_AV * 0.985; C.location = E + Vector((s_ * 0.1, -0.8, 0.1))
+    maj(); main('l', ds['l'], (-1, 0, 0)); main('r', ds['r'], (1, 0, 0)); doigts(80, 40); tenir(extension_triceps.h)
+
+@exo
+def elevations_laterales(p, prep=False):
+    if prep:
+        bras_ik(); elevations_laterales.h = halteres()
+        viser((0, 0, 1.15), az=20, el=6); cam_d.ortho_scale = 2.5; return
+    k = lisse(p)
+    remise(); a = math.radians(12 + 76 * k); dd = {}
+    for c, s_, M, C in (('l', 1, MG, CG), ('r', -1, MD, CD)):
+        sh = tete('upperarm_' + c); dirb = Vector((s_ * math.sin(a), -0.12, -math.cos(a))).normalized()
+        dd[c] = (dirb, Vector((-s_ * math.cos(a), 0, -math.sin(a))))
+        M.location = sh + dirb * LONG_BRAS * 0.975; C.location = sh + Vector((s_ * 0.2, 0.8, -0.3))
+    maj()
+    for c in 'lr': main(c, dd[c][0], dd[c][1])
+    doigts(80, 40); tenir(elevations_laterales.h)
+
+@exo
+def pont_fessier(p, prep=False):
+    if prep:
+        bras_ik(); jambes_ik()
+        viser((0, -0.4, 0.3), az=74, el=10); cam_d.ortho_scale = 2.2; return
+    k = lisse(p)
+    sur_le_dos(0.0)
+    hy = tete('thigh_l').y; sg, sd = tete('upperarm_l'), tete('upperarm_r')
+    mains = [(sg.x + 0.22, sg.y - 0.47), (sd.x - 0.22, sd.y - 0.47)]
+    c = Vector((0, tete('neck_01').y, 0.0))
+    pivoter('Root', 'X', -27 * k, c); pivoter('neck_01', 'X', 27 * k)
+    jambes_pliees(hy)
+    sg, sd = tete('upperarm_l'), tete('upperarm_r')
+    MG.location = (mains[0][0], mains[0][1], 0.045); MD.location = (mains[1][0], mains[1][1], 0.045)
+    CG.location = sg + Vector((0.6, -0.2, 0.5)); CD.location = sd + Vector((-0.6, -0.2, 0.5))
+    maj(); main('l', (0.3, -1, 0), (0, 0, -1)); main('r', (-0.3, -1, 0), (0, 0, -1)); doigts(4, 0, 6); pied('l'); pied('r')
+
+@exo
+def crunch(p, prep=False):
+    if prep:
+        bras_ik(); jambes_ik()
+        viser((0, -0.4, 0.3), az=74, el=10); cam_d.ortho_scale = 2.2; return
+    k = lisse(p)
+    sur_le_dos(0.0)
+    hy = tete('thigh_l').y
+    pivoter('spine_02', 'X', 13 * k); pivoter('spine_03', 'X', 15 * k); pivoter('neck_01', 'X', 12 * k)
+    jambes_pliees(hy)
+    hd = P.bones['head']; up = (hd.tail - hd.head).normalized(); oreille = hd.head + up * 0.07
+    sg, sd = tete('upperarm_l'), tete('upperarm_r')
+    MG.location = oreille + Vector((0.13, 0, 0)) - up * 0.08; MD.location = oreille + Vector((-0.13, 0, 0)) - up * 0.08
+    CG.location = sg + Vector((0.9, 0, 0.2)); CD.location = sd + Vector((-0.9, 0, 0.2))
+    maj(); main('l', up, (-1, 0, 0)); main('r', up, (1, 0, 0)); doigts(20, 10); pied('l'); pied('r')
+
+@exo
+def gainage(p, prep=False):
+    def poser(inc):
+        remise(); pivoter('Root', 'X', 90 - inc, (0, -0.21, 0.0)); return tete('upperarm_l').z
+    if prep:
+        bras_ik(); gainage.inc = chercher(poser, L_HA + 0.06, -5, 40)
+        viser((0, -0.8, 0.25), az=68, el=12); cam_d.ortho_scale = 2.25; return
+    poser(gainage.inc + 0.9 * math.sin(2 * math.pi * p))
+    pivoter('neck_01', 'X', -6)
+    for c, s_, M, C in (('l', 1, MG, CG), ('r', -1, MD, CD)):
+        sh = tete('upperarm_' + c)
+        M.location = Vector((sh.x - s_ * 0.02, sh.y - L_AV * 0.97, 0.045)); C.location = sh + Vector((s_ * 0.05, 0.2, -1))
+    maj(); main('l', (0.12, -1, 0), (0, 0, -1)); main('r', (-0.12, -1, 0), (0, 0, -1)); doigts(4, 0, 6)
+
+@exo
+def mollets(p, prep=False):
+    if prep:
+        bras_ik(); jambes_ik()
+        viser((0, 0, 0.8), az=50, el=6); cam_d.ortho_scale = 2.3; return
+    k = lisse(p); h = 0.075 * k
+    remise(); deplacer('pelvis', (0, -0.012 * k, h))
+    for c, E in (('l', PG), ('r', PD)): E.location = OS['foot_' + c].head_local + Vector((0, -0.018 * k, h))
+    genoux_devant(0.1)
+    maj(); a = math.degrees(math.asin(min(1, h / 0.15)))
+    pied('l', a); pied('r', a); bras_bas()
+
+@exo
+def jumping_jacks(p, prep=False):
+    if prep:
+        bras_ik(); jambes_ik()
+        viser((0, 0, 0.95), az=18, el=6); cam_d.ortho_scale = 2.6; return
+    k = lisse(p); saut = 0.07 * abs(math.sin(2 * math.pi * p)) ** 1.5
+    remise(); deplacer('pelvis', (0, 0, saut - 0.035 * k))
+    for c, s_, E in (('l', 1, PG), ('r', -1, PD)): E.location = OS['foot_' + c].head_local + Vector((s_ * 0.22 * k, 0, saut * 0.9))
+    genoux_devant(0.35)
+    a = math.radians(12 + 140 * k); dd = {}
+    for c, s_, M, C in (('l', 1, MG, CG), ('r', -1, MD, CD)):
+        sh = tete('upperarm_' + c); dirb = Vector((s_ * math.sin(a), -0.08, -math.cos(a))).normalized(); dd[c] = dirb
+        M.location = sh + dirb * LONG_BRAS * 0.96; C.location = sh + Vector((s_ * 0.2, 1.0, 0))
+    maj(); main('l', dd['l'], (0, -1, 0)); main('r', dd['r'], (0, -1, 0)); doigts(10, 6, 4); pied('l'); pied('r')
+
+if QUOI == 'tous' or all(q in EX for q in QUOI.split(',')):
+    liste = list(EX) if QUOI == 'tous' else QUOI.split(',')
     IMG = [int(x) for x in os.environ.get('CAP_IMAGES', '').split(',') if x] or list(range(NB))
     for nom in liste:
         for pb in P.bones:
             for c in list(pb.constraints): pb.constraints.remove(c)
-        for o in [o for o in sc.objects if o.name.startswith(('Barre', 'Montant', 'Disque'))]:
+        for o in [o for o in sc.objects if o.name.startswith(PREF)]:
             bpy.data.objects.remove(o)
         EX[nom](0, prep=True)
         if os.environ.get('CAP_CAM'):  # gros plan de contrôle : x,y,z,échelle,az,el
@@ -344,9 +600,9 @@ if QUOI == 'export':
     for nom in EX:
         for pb in P.bones:
             for c in list(pb.constraints): pb.constraints.remove(c)
-        for o in [o for o in sc.objects if o.name.startswith(('Barre', 'Montant', 'Disque'))]: bpy.data.objects.remove(o)
+        for o in [o for o in sc.objects if o.name.startswith(PREF)]: bpy.data.objects.remove(o)
         EX[nom](0, prep=True)
-        agres = [o for o in sc.objects if o.name.startswith(('Barre', 'Montant', 'Disque'))]
+        agres = [o for o in sc.objects if o.type == 'MESH' and o.name.startswith(PREF)]
         images, ag = [], []
         for i in range(F):
             EX[nom](i / F); maj()
@@ -355,8 +611,21 @@ if QUOI == 'export':
                 m = pb.matrix; q = m.to_quaternion(); t = m.translation
                 fr_.append([q.x, q.y, q.z, q.w, t.x, t.y, t.z])
             images.append(fr_)
-            ag.append([[o.location.x, o.location.y, o.location.z] for o in agres])
-        clips[nom] = {'images': images, 'agres': [{'r': o.dimensions.x / 2 / max(o.scale.x, 1e-6) * o.scale.x, 'h': o.dimensions.z, 'rot': list(o.rotation_euler.to_quaternion())} for o in agres], 'agpos': ag}
+            fa = []
+            for o in agres:
+                l_, q_, _ = o.matrix_world.decompose(); fa.append([l_.x, l_.y, l_.z, q_.w, q_.x, q_.y, q_.z])
+            ag.append(fa)
+        info = []
+        for j, o in enumerate(agres):
+            d = o.dimensions; t_ = 'b' if o.name.startswith('Banc') else 'c'
+            fr_ = [ag[i][j] for i in range(F)]
+            for i in range(1, F):  # quaternions continus d'une image à l'autre
+                if sum(a * b for a, b in zip(fr_[i][3:], fr_[i - 1][3:])) < 0: fr_[i] = fr_[i][:3] + [-v for v in fr_[i][3:]]
+            e = {'t': t_, 's': [round(v, 4) for v in ([d.x, d.y, d.z] if t_ == 'b' else [d.x / 2, d.y / 2, d.z])]}
+            if all(max(abs(a - b) for a, b in zip(f, fr_[0])) < 1e-4 for f in fr_): e['p'] = [round(v, 4) for v in fr_[0]]
+            else: e['f'] = [[round(v, 4) for v in f] for f in fr_]
+            info.append(e)
+        clips[nom] = {'images': images, 'agres': info}
         print('FAIT', nom)
     # écriture binaire (petit-boutiste) : tout quantifié en entiers
     buf = bytearray(); idx = {}
@@ -371,10 +640,10 @@ if QUOI == 'export':
     for k, d in formes.items(): bloc('f_' + k, 'h', [int(round(c * S_POS)) for v in d for c in v])
     for nom, c in clips.items():
         bloc('c_' + nom, 'h', [int(round(x * (32767 if j < 4 else 8192))) for fr_ in c['images'] for b in fr_ for j, x in enumerate(b)])
-    tete = {'version': 1, 'sexe': SEXE, 'echPos': S_POS, 'echT': 8192, 'nv': len(garde), 'nt': len(tris), 'os': os_noms,
+    tete = {'version': 2, 'sexe': SEXE, 'echPos': S_POS, 'echT': 8192, 'nv': len(garde), 'nt': len(tris), 'os': os_noms,
             'parents': [os_noms.index(b.parent.name) if b.parent else -1 for b in rig.data.bones], 'repos': [[round(x, 5) for x in r] for r in repos],
             'blocs': idx, 'formes': list(formes), 'images': F,
-            'clips': {n: {'agres': c['agres'], 'agpos': [[[round(x, 4) for x in p] for p in a] for a in c['agpos']]} for n, c in clips.items()},
+            'clips': {n: {'agres': c['agres']} for n, c in clips.items()},
             'licence': 'Maillage et squelette MakeHuman (CC0) via MPFB ; animations Cap.'}
     nomf = os.path.join(OUT, 'humain-' + SEXE)
     open(nomf + '.bin', 'wb').write(bytes(buf))
