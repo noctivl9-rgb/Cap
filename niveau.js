@@ -205,20 +205,33 @@
     const esc = e => { if (e.key === 'Escape') fermer(); };
     document.addEventListener('keydown', esc);
 
-    let hum = null, rg = null;
+    let hum = null, rg = null, tour = 0, dernier = '';
+    const orbe = h('div', { class: 'nv-orbe', 'aria-hidden': 'true' }); scene.appendChild(orbe);
+    // chiffres qui roulent avec un flou (seuls ceux qui changent bougent)
+    function chiffres(txt, sens) {
+      const avant = dernier; dernier = txt;
+      if (avant.length !== txt.length || !sens || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { nombre.textContent = txt; return; }
+      nombre.textContent = '';
+      [...txt].forEach((c, k) => { const sp = h('span', { class: 'ch' }, c); nombre.appendChild(sp);
+        if (c !== avant[k] && sp.animate) sp.animate([{ transform: 'translateY(' + (sens > 0 ? 38 : -38) + '%)', filter: 'blur(4px)', opacity: 0.25 }, { transform: 'none', filter: 'blur(0)', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.22,1,.36,1)' }); });
+    }
     function question(sens) {
       const ex = EXOS[i];
       [].forEach.call(barres.children, (b, k) => b.classList.toggle('on', k <= i));
       titre.textContent = ex.q; titre.classList.remove('entre'); void titre.offsetWidth; titre.classList.add('entre');
       // fondu : l'humain disparaît, change d'exercice, réapparaît
       if (!hum) { hum = humain(ex.id); scene.appendChild(hum.el); hum.el.classList.add('entre'); }
-      else if (hum.est3d) { const hh = hum; hh.el.classList.remove('entre'); hh.el.classList.add('part'); setTimeout(() => { hh.changer(ex.id); hh.el.classList.remove('part'); void hh.el.offsetWidth; hh.el.classList.add('entre'); }, 380); }
+      else if (hum.est3d) {
+        const hh = hum, jeton = ++tour; hh.el.classList.remove('entre'); hh.el.classList.add('part');
+        orbe.classList.remove('on'); void orbe.offsetWidth; orbe.classList.add('on');
+        setTimeout(() => { if (jeton !== tour) return; hh.changer(ex.id); hh.el.classList.remove('part'); void hh.el.offsetWidth; hh.el.classList.add('entre'); }, 620);
+      }
       else { const vieux = hum; hum = humain(ex.id); scene.appendChild(hum.el); hum.el.classList.add('entre'); vieux.el.classList.add('part'); setTimeout(() => { vieux.arreter(); vieux.el.remove(); }, 420); }
       const v0 = rep[ex.id] !== undefined && rep[ex.id] !== null ? rep[ex.id] : ancien[ex.id] !== undefined && ancien[ex.id] !== null ? ancien[ex.id] : ex.dep;
       unite.textContent = ex.unite;
       zoneRegle.textContent = '';
       rg = regle({ min: ex.min, max: ex.max, pas: ex.pas, val: v0, dec: ex.dec, unite: ex.unite, change: (v, d) => {
-        nombre.textContent = fr(v, v % 1 ? 1 : 0);
+        chiffres(fr(v, v % 1 ? 1 : 0), d ? Math.sign(d) : 0);
         if (d && hum) hum.avancer(d * (ex.pas >= 2 ? 0.75 : 1)); // l'humain avance avec la règle
         if (hum && hum.niveau) hum.niveau(qualite(ex, v));    // et son mouvement s'améliore avec le nombre
       } });

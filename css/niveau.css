@@ -13,15 +13,22 @@
 .nv-prog i.on { background: #fff; }
 .nv-corps { flex: 1; display: flex; flex-direction: column; padding: 18px 22px 0; min-height: 0; overflow-y: auto; max-width: 520px; width: 100%; margin: 0 auto; box-sizing: border-box; }
 .nv-q { margin: 0; font-size: 25px; font-weight: 600; letter-spacing: -.025em; line-height: 1.18; min-height: 2.36em; }
-.nv-q.entre { animation: nv-monte .45s cubic-bezier(.22,1,.36,1) both; }
-@keyframes nv-monte { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.nv-q.entre { animation: nv-monte .6s cubic-bezier(.22,1,.36,1) both; }
+@keyframes nv-monte { from { opacity: 0; filter: blur(8px); } to { opacity: 1; filter: blur(0); } }
 .nv-scene { position: relative; flex: 1; min-height: 200px; max-height: 340px; overflow: hidden; display: grid; place-items: center; }
 /* pas de halo sous l’humain : l’ombre au sol est dessinée en 3D */
 .nv-humain { grid-area: 1 / 1; width: min(78vw, 310px, 36vh); aspect-ratio: 1; display: block; }
-.nv-humain.entre { animation: nv-humain-in .5s cubic-bezier(.22,1,.36,1) both; }
-.nv-humain.part { animation: nv-humain-out .42s ease both; }
-@keyframes nv-humain-in { from { opacity: 0; transform: scale(.94); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
-@keyframes nv-humain-out { to { opacity: 0; transform: scale(1.04); filter: blur(6px); } }
+.nv-humain.entre { animation: nv-humain-in .75s cubic-bezier(.22,1,.36,1) both; }
+.nv-humain.part { animation: nv-humain-out .5s cubic-bezier(.55,0,.75,.2) both; }
+@keyframes nv-humain-in { from { opacity: 0; transform: scale(.82); filter: blur(14px); } 45% { opacity: .55; } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes nv-humain-out { to { opacity: 0; transform: scale(.55); filter: blur(16px); } }
+/* transition entre deux exercices (comme la vidéo) : la personne se floute et se résorbe en un point de lumière,
+   qui s'éteint pendant que la suivante apparaît du flou */
+.nv-orbe { grid-area: 1 / 1; place-self: center; width: 90px; height: 90px; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, #fff 0 2.5px, rgba(255,255,255,.85) 4px, rgba(214,222,255,.32) 13px, rgba(160,175,255,.1) 26px, rgba(0,0,0,0) 45px); }
+.nv-orbe.on { animation: nv-orbe 1.15s cubic-bezier(.4,0,.2,1) both; }
+@keyframes nv-orbe { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: 1; transform: scale(1); } 62% { opacity: 1; transform: scale(.92); } 100% { opacity: 0; transform: scale(.4); } }
+.nv-n .ch { display: inline-block; }
 .nv-val { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin-top: 4px; }
 .nv-n { font-family: var(--f-titre, -apple-system, system-ui); font-size: 50px; font-weight: 700; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .nv-u { font-size: 16px; font-weight: 600; color: rgba(235,235,245,.5); }

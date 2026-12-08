@@ -22,8 +22,34 @@
     const os = Float32Array.from(lire('os')), poids = Float32Array.from(lire('poids'), v => v / 255), tri = new Uint16Array(lire('tri'));
     const formes = {}; t.formes.forEach(f => { formes[f] = Float32Array.from(lire('f_' + f), v => v * k); });
     const clips = {};
-    Object.keys(t.clips).forEach(n => { const q = lire('c_' + n), d = new Float32Array(q.length); for (let i = 0; i < q.length; i++) d[i] = (i % 7) < 4 ? q[i] / 32767 : q[i] / t.echT; clips[n] = { d, agres: t.clips[n].agres || [] }; });
-    return { t, pos, nor, os, poids, tri, formes, clips, nb: t.os.length, F: t.images };
+    const F = t.images, nb = t.os.length;
+    Object.keys(t.clips).forEach(n => {
+      const q = lire('c_' + n), d = new Float32Array(q.length); for (let i = 0; i < q.length; i++) d[i] = (i % 7) < 4 ? q[i] / 32767 : q[i] / t.echT;
+      lisser(d, F, nb);
+      const agres = (t.clips[n].agres || []).map(g => { if (!g.f) return g; const a = new Float32Array(F * 7); g.f.forEach((p, f) => a.set(p, f * 7)); lisser(a, F, 1); return Object.assign({}, g, { f: g.f.map((_, f) => Array.from(a.subarray(f * 7, f * 7 + 7))) }); });
+      clips[n] = { d, agres };
+    });
+    return { t, pos, nor, os, poids, tri, formes, clips, nb, F };
+  }
+  // Mouvement sans à-coups : une pose isolée qui « saute » (bras ou jambe qui bascule sur une seule image) est remplacée
+  // par la moyenne de ses voisines, puis toute la répétition est adoucie (filtre 1-2-1, deux passes, en boucle).
+  // d : F images × nb éléments × 7 (rotation w,x,y,z + position).
+  function lisser(d, F, nb) {
+    const ang = (a, b) => { const c = Math.abs(d[a] * d[b] + d[a + 1] * d[b + 1] + d[a + 2] * d[b + 2] + d[a + 3] * d[b + 3]); return 2 * Math.acos(Math.min(1, c)) * 57.3; };
+    const ix = (f, j) => ((((f % F) + F) % F) * nb + j) * 7;
+    const melange = (src, f, j, poids) => { // somme pondérée des images voisines (signes des rotations alignés sur l'image f)
+      const o = ix(f, j), r = [0, 0, 0, 0, 0, 0, 0];
+      poids.forEach(([df, w]) => { const s = ix(f + df, j), sg = src[o] * src[s] + src[o + 1] * src[s + 1] + src[o + 2] * src[s + 2] + src[o + 3] * src[s + 3] < 0 ? -1 : 1; for (let k = 0; k < 7; k++) r[k] += src[s + k] * w * (k < 4 ? sg : 1); });
+      const l = Math.hypot(r[0], r[1], r[2], r[3]) || 1; for (let k = 0; k < 4; k++) r[k] /= l; return r;
+    };
+    for (let j = 0; j < nb; j++) for (let f = 0; f < F; f++) {
+      const a = ang(ix(f - 1, j), ix(f, j)), b = ang(ix(f, j), ix(f + 1, j)), c = ang(ix(f - 1, j), ix(f + 1, j));
+      if (a + b > 2.5 * c + 4) d.set(melange(d, f, j, [[-1, 0.5], [1, 0.5]]), ix(f, j));
+    }
+    for (let passe = 0; passe < 2; passe++) {
+      const src = d.slice();
+      for (let j = 0; j < nb; j++) for (let f = 0; f < F; f++) d.set(melange(src, f, j, [[-1, 0.25], [0, 0.5], [1, 0.25]]), ix(f, j));
+    }
   }
 
   // ---- petites maths (matrices colonne, comme WebGL)
@@ -206,7 +232,9 @@ void main() {
       const voulu = [0, 1, 2].map(k => mid[k] + (cible[k] - cam.moy[k]) * (k === 2 ? 0.4 : 0.8)); // la caméra accompagne le mouvement (moins en hauteur : la barre reste dans l'image)
       if (!cam.c) cam.c = voulu.slice();
       for (let k = 0; k < 3; k++) { cam.v[k] += (voulu[k] - cam.c[k]) * 0.02 - cam.v[k] * 0.2; cam.c[k] += cam.v[k]; }
-      const az = (o.az !== undefined ? o.az : (AZ[exo] || 60)) * Math.PI / 180 + (reduit() ? 0 : Math.sin(now / 4200) * 0.16), el = 0.13, fov = 0.5;
+      // la caméra tourne lentement autour de la personne (comme la vidéo : face, trois-quarts, profil) et monte un peu
+      const orb = reduit() ? 0 : now / 1000;
+      const az = (o.az !== undefined ? o.az : (AZ[exo] || 60)) * Math.PI / 180 + Math.sin(orb * 0.42) * 0.55, el = 0.13 + Math.sin(orb * 0.29 + 1) * 0.07, fov = 0.5;
       const tf = Math.tan(fov / 2), dist = Math.max(cam.hz / tf, cam.hh / (tf * W / H)) * 1.1; // le plus grand possible sans rien couper
       const oeil = [cam.c[0] + Math.sin(az) * Math.cos(el) * dist, cam.c[1] - Math.cos(az) * Math.cos(el) * dist, cam.c[2] + Math.sin(el) * dist];
       const P = persp(fov, W / H, 0.1, 30), V = regarder(oeil, cam.c, [0, 0, 1]);

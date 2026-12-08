@@ -61,11 +61,11 @@
     B('tirage_horiz', 'Tirage horizontal poulie', 'pull_h', 'poly', 'poulie', 1, 1, [], 'Buste droit, tire vers le ventre.'),
     // Tirage vertical
     B('tractions', 'Tractions', 'pull_v', 'poly', 'traction', 3, 2, ['epaule'], 'Prise largeur d’épaules, menton au-dessus de la barre.'),
-    B('tractions_el', 'Tractions avec élastique', 'pull_v', 'poly', 'traction', 1, 2, ['epaule'], 'Élastique sous les genoux ou les pieds pour alléger.', { requiert: ['elastique'] }),
-    B('tractions_neg', 'Tractions négatives', 'pull_v', 'poly', 'traction', 1, 1, ['epaule'], 'Monte avec une chaise, descends en 4 secondes.'),
+    B('tractions_el', 'Tractions avec élastique', 'pull_v', 'poly', 'traction', 1, 2, ['epaule'], 'Élastique sous les genoux ou les pieds pour alléger.', { requiert: ['elastique'], regression: true }),
+    B('tractions_neg', 'Tractions négatives', 'pull_v', 'poly', 'traction', 1, 1, ['epaule'], 'Monte avec une chaise, descends en 4 secondes.', { regression: true }),
     B('tirage_vertical', 'Tirage vertical poulie', 'pull_v', 'poly', 'poulie', 1, 1, ['epaule'], 'Tire la barre vers le haut de la poitrine, coudes vers le bas.'),
     B('tirage_el', 'Tirage vertical élastique', 'pull_v', 'poly', 'elastique', 1, 1, [], 'Élastique accroché en haut d’une porte, tire vers la poitrine.'),
-    B('y_raise', 'Élévations en Y allongé', 'pull_v', 'iso', 'aucun', 1, 1, [], 'À plat ventre, lève les bras en Y, pouces vers le haut.'),
+    B('y_raise', 'Élévations en Y allongé', 'epaules_lat', 'iso', 'aucun', 1, 1, [], 'À plat ventre, lève les bras en Y, pouces vers le haut.'),
     // Ischios isolés
     B('leg_curl', 'Leg curl machine', 'ischios', 'iso', 'machine', 1, 1, ['genou'], 'Mouvement lent, sans décoller les hanches.'),
     B('curl_serviette', 'Leg curl au sol avec serviette', 'ischios', 'iso', 'aucun', 2, 2, ['genou'], 'En pont, glisse les talons sur une serviette.'),
@@ -195,7 +195,7 @@
     B2: ['Bas du corps B', 'Ischios et fessiers', ['hinge', 'squat', 'lunge', 'ischios', 'mollets', 'core']],
     PU: ['Poussée', 'Pectoraux, épaules, triceps', ['push_h', 'push_v', 'push_inc', 'epaules_lat', 'bras_ext', 'core']],
     PL: ['Tirage', 'Dos, biceps, ischios', ['pull_v', 'pull_h', 'hinge', 'bras_flex', 'ischios', 'core']],
-    JA: ['Jambes', 'Quadriceps, fessiers, mollets', ['squat', 'lunge', 'ischios', 'mollets', 'core', 'hinge']]
+    JA: ['Jambes', 'Quadriceps, fessiers, mollets', ['squat', 'lunge', 'ischios', 'mollets', 'core']] // pas de charnière : déjà la veille (Tirage)
   };
   const SPLITS = { 1: ['FA'], 2: ['FA', 'FB'], 3: ['FA', 'FB', 'FC'], 4: ['H1', 'B1', 'H2', 'B2'], 5: ['PU', 'PL', 'JA', 'H1', 'B1'], 6: ['PU', 'PL', 'JA', 'PU', 'PL', 'JA'] };
   const JOURS_SEMAINE = { 1: [3], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
@@ -211,6 +211,11 @@
   // Préférence de matériel quand le choix existe : charge progressive plus facile à doser
   const RANG_MAT = { barre: 4, machine: 3, halteres: 3, poulie: 3, traction: 3, banc: 2, aucun: 1, elastique: 0 };
 
+  // Familles : deux variantes du même mouvement ne vont pas dans la même séance (ex. pont fessier + pont une jambe),
+  // et le soulevé de terre (toutes variantes) revient au plus 2 fois par semaine.
+  const famille = e => /pont fessier|hip thrust/i.test(e.nom) ? 'pont' : /soulev|good morning/i.test(e.nom) ? 'sdt' : /^tractions/i.test(e.nom) ? 'tractions' : /^rowing/i.test(e.nom) ? 'rowing'
+    : /^squat(?! bulgare)/i.test(e.nom) ? 'squat' : /^fente/i.test(e.nom) ? 'fente' : /^curl/i.test(e.nom) ? 'curl' : /^mollets/i.test(e.nom) ? 'mollets' : e.id;
+  const ORDRE_TYPE = { poly: 0, iso: 1, core: 2, cardio: 3 };
   function materielDispo(p) {
     if (p.lieu === 'salle') return { liste: ['aucun', 'halteres', 'barre', 'machine', 'poulie', 'traction', 'elastique', 'banc'], hypothese: false };
     const m = Array.isArray(p.materielSport) ? p.materielSport.filter(x => x !== 'aucun') : null;
@@ -281,22 +286,23 @@
     // 4. Séances
     const split = SPLITS[muscu];
     d('decoupage', split.map(k => TEMPLATES[k][0]).join(' / '), muscu <= 3 ? muscu + ' séance(s) : corps complet, chaque muscle travaillé ' + muscu + ' fois par semaine.' : muscu === 4 ? '4 séances : haut / bas du corps, chaque muscle 2 fois par semaine.' : muscu + ' séances : poussée / tirage / jambes.', ['jours', 'niveau']);
-    const compatibles = pattern => LIB.filter(e => e.pattern === pattern && mat.liste.indexOf(e.mat) >= 0 && (e.requiert || []).every(r => mat.liste.indexOf(r) >= 0) && e.niv <= niv
+    const compatibles = pattern => LIB.filter(e => e.pattern === pattern && mat.liste.indexOf(e.mat) >= 0 && (e.requiert || []).every(r => mat.liste.indexOf(r) >= 0) && e.niv <= niv && !(e.regression && niv >= 2)
       && !(zones === null && e.impact) && !(zones && e.zones.some(z => zones.indexOf(z) >= 0)) && !(mineur && e.mineur === false))
       .sort((a, b) => (niv === 1 ? a.tech - b.tech : 0) || (RANG_MAT[b.mat] - RANG_MAT[a.mat]) || LIB.indexOf(a) - LIB.indexOf(b));
     const replis = {};
-    const vus = {}; const volume = {}; const sansExo = []; const semaine = {}; // exercices déjà prévus cette semaine
+    const vus = {}; const volume = {}; const sansExo = []; const semaine = {}; const famSemaine = {}; // exercices déjà prévus cette semaine
     const dureeSerie = k => 40 + P[k][2];
     const seances = split.map((key, i) => {
       const [nom, objectif, patterns] = TEMPLATES[key];
-      const ex = []; let total = echauffement * 60, seriesTot = 0; const utilises = {};
+      const ex = []; let total = echauffement * 60, seriesTot = 0; const utilises = {}, famSeance = {};
+      const libre = e => !utilises[e.id] && !famSeance[famille(e)] && !(famille(e) === 'sdt' && (famSemaine.sdt || 0) >= 2);
       for (const pat of patterns) {
-        let c = compatibles(pat).filter(e => !utilises[e.id]);
-        if (!c.length && REPLI[pat]) { c = compatibles(REPLI[pat]).filter(e => !utilises[e.id]); if (c.length) replis[pat] = REPLI[pat]; }
+        let c = compatibles(pat).filter(libre);
+        if (!c.length && REPLI[pat]) { c = compatibles(REPLI[pat]).filter(libre); if (c.length) replis[pat] = REPLI[pat]; }
         if (!c.length) { if (sansExo.indexOf(pat) < 0) sansExo.push(pat); continue; }
         if (p.lieu === 'salle' && pat !== 'core') { const charges = c.filter(e => e.mat !== 'aucun' && e.mat !== 'elastique'); if (charges.length) c = charges; }
         // Variété d'une séance à l'autre, mais seulement parmi les 2 meilleurs choix
-        const top = c.slice(0, 3), frais = top.filter(x => !semaine[x.id]);
+        const top = c.slice(0, 3).filter(x => pat === 'core' || RANG_MAT[x.mat] >= Math.min(RANG_MAT[c[0].mat], Math.max(2, RANG_MAT[c[0].mat] - 1))), frais = top.filter(x => !semaine[x.id]); // varier sans perdre de matériel
         const n = vus[pat] || 0; vus[pat] = n + 1;
         const e = frais.length ? frais[0] : top[n % top.length], alt = c.find(x => x !== e) || null;
         const k = e.type === 'cardio' ? 'core' : e.type;
@@ -306,10 +312,12 @@
         if (total + du > minutes * 60) { if (ex.length < 2) { s = Math.max(2, s - 1); du = s * dureeSerie(k) + 60; } else break; }
         if (total + du > minutes * 60 && ex.length >= 2) break;
         if (seriesTot + s > MAX_SERIES_SEANCE[niv]) break;
-        total += du; seriesTot += s; utilises[e.id] = 1; semaine[e.id] = 1;
+        total += du; seriesTot += s; utilises[e.id] = 1; semaine[e.id] = 1; famSeance[famille(e)] = 1; famSemaine[famille(e)] = (famSemaine[famille(e)] || 0) + 1;
         const m = MUSCLES[pat]; volume[m] = (volume[m] || 0) + s;
         ex.push({ id: e.id, nom: e.nom, alternative: alt ? alt.nom : null, alternativeId: alt ? alt.id : null, series: s, reps: e.reps === 'temps' ? '30-45 s' : P[k][1], repos: P[k][2], type: k, consigne: e.consigne, pattern: pat });
       }
+      // ordre logique : gros mouvements d'abord, puis isolation, gainage à la fin
+      ex.sort((a, b) => ORDRE_TYPE[a.type] - ORDRE_TYPE[b.type]);
       let finisher = null;
       if (pr === 'forme' && minutes * 60 - total >= 8 * 60) { const cc = compatibles('cardio')[0]; if (cc) { finisher = { id: cc.id, nom: cc.nom + ' (finisher)', alternative: null, series: 1, reps: '8 min', repos: 0, type: 'cardio', consigne: cc.consigne, pattern: 'cardio' }; ex.push(finisher); total += 8 * 60; } }
       return { cle: key + (split.indexOf(key) < i ? '2' : ''), modele: key, nom, objectif, duree: Math.round(total / 60), niveau: p.niveau, echauffement: echauffement + ' min : 3 min de cardio léger, mobilité, puis 2 séries légères du premier exercice', exercices: ex, series: seriesTot };
