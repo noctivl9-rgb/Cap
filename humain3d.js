@@ -71,15 +71,15 @@ void main() {
   vec3 Lr1 = normalize(0.95 * R + 0.4 * U - 0.75 * C), Lr2 = normalize(-0.95 * R + 0.3 * U - 0.75 * C);
   float nk = dot(N, Lk), wrap = max((nk + 0.12) / 1.12, 0.0), df = max(dot(N, Lf), 0.0);
   float ao = mix(0.5, 1.0, smoothstep(0.0, 0.3, vW.z));
-  vec3 amb = mix(vec3(0.015, 0.018, 0.03), vec3(0.05, 0.06, 0.085), 0.5 + 0.5 * N.z) * ao;
-  vec3 col = uCoul * (amb + 2.1 * wrap * wrap * vec3(1.0, 0.97, 0.93) + 0.12 * df * vec3(0.78, 0.85, 1.0));
+  vec3 amb = mix(vec3(0.2), vec3(0.42), 0.5 + 0.5 * N.z) * ao;
+  vec3 col = uCoul * (amb + 1.05 * wrap + 0.3 * df);
   float nv = max(dot(N, V), 0.0), fr = pow(1.0 - nv, 3.0);
   float r1 = max(dot(N, Lr1), 0.0), r2 = max(dot(N, Lr2), 0.0);
-  vec3 rim = (r1 * r1 * vec3(0.95, 0.97, 1.0) * 1.6 + r2 * r2 * vec3(0.8, 0.88, 1.0) * 1.1) * (0.1 + 2.6 * fr);
-  col += rim * mix(uCoul, vec3(1.0), 0.6);
+  vec3 rim = (r1 * r1 * 0.9 + r2 * r2 * 0.6) * (0.05 + 1.6 * fr) * vec3(1.0);
+  col += rim * mix(uCoul, vec3(0.6, 0.62, 1.0), 0.5);
   vec3 Hk = normalize(Lk + V), Hr = normalize(Lr1 + V);
-  float hk = max(dot(N, Hk), 0.0), sp = pow(hk, 120.0) * 1.6 + pow(hk, 18.0) * 0.1 + pow(max(dot(N, Hr), 0.0), 70.0) * 0.45;
-  col += vec3(1.0) * sp * uBrill;
+  float hk = max(dot(N, Hk), 0.0), sp = pow(hk, 28.0) * 0.16 + pow(max(dot(N, Hr), 0.0), 30.0) * 0.12;
+  col += vec3(0.75, 0.78, 1.0) * sp * uBrill;
   col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
   gl_FragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
@@ -127,7 +127,7 @@ void main() {
 
   const ok = () => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl')); } catch (e) { return false; } };
   const reduit = () => document.documentElement.classList.contains('anim-reduites') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const BLEU = [0.03, 0.085, 0.42]; // couleurs en linéaire (le rendu repasse en sRGB)
+  const BLEU = [0.034, 0.04, 0.52]; // couleurs en linéaire (le rendu repasse en sRGB)
   // angle de vue par exercice (3/4 face comme la vidéo) et durée d'une répétition (s)
   const AZ = { pompes: 66, tractions: 58, dips: 50, squat: 58, souleve_terre: 52, squat_barre: 52, developpe_couche: 70, developpe_militaire: 38, rowing: 68,
     fentes: 60, curl: 34, extension_triceps: 38, elevations_laterales: 18, pont_fessier: 70, crunch: 70, gainage: 66, mollets: 48, jumping_jacks: 16 };
@@ -187,6 +187,7 @@ void main() {
       C.agres.forEach(g => { if (Math.max(...g.s) > 1.3) return; const r = g.t === 'b' ? Math.max(...g.s) / 2 : g.s[0]; (g.f || [g.p]).forEach(p => { for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], p[a] - r); hi[a] = Math.max(hi[a], p[a] + r); } }); });
       cam.r = Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) * 0.5 + 0.22;
       cam.boite = [lo, hi];
+      cam.hz = (hi[2] - lo[2]) / 2 + 0.14; cam.hh = Math.max(hi[0] - lo[0], hi[1] - lo[1]) / 2 * 0.86 + 0.06; // demi-hauteur, demi-largeur vues de face
       // centre moyen du corps sur la répétition : la caméra suit l'écart à ce centre
       const iP = D.t.os.indexOf('pelvis'), iC = D.t.os.indexOf('neck_01'); let m = [0, 0, 0];
       for (let f = 0; f < F; f++) for (let k = 0; k < 3; k++) m[k] += (C.d[(f * nb + iP) * 7 + 4 + k] + C.d[(f * nb + iC) * 7 + 4 + k]) / 2 / F;
@@ -202,11 +203,11 @@ void main() {
       // la caméra suit le centre du corps (bassin + cou), avec un ressort
       const cible = [R.pel[0] * 0.4 + R.cou[0] * 0.3 + R.tete[0] * 0.3, R.pel[1] * 0.4 + R.cou[1] * 0.3 + R.tete[1] * 0.3, R.pel[2] * 0.45 + R.cou[2] * 0.25 + R.tete[2] * 0.3]; // corps + tête
       const b = cam.boite, mid = [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2, (b[0][2] + b[1][2]) / 2];
-      const voulu = [0, 1, 2].map(k => mid[k] + (cible[k] - cam.moy[k]) * 0.8); // la caméra accompagne le mouvement
+      const voulu = [0, 1, 2].map(k => mid[k] + (cible[k] - cam.moy[k]) * (k === 2 ? 0.4 : 0.8)); // la caméra accompagne le mouvement (moins en hauteur : la barre reste dans l'image)
       if (!cam.c) cam.c = voulu.slice();
       for (let k = 0; k < 3; k++) { cam.v[k] += (voulu[k] - cam.c[k]) * 0.02 - cam.v[k] * 0.2; cam.c[k] += cam.v[k]; }
       const az = (o.az !== undefined ? o.az : (AZ[exo] || 60)) * Math.PI / 180 + (reduit() ? 0 : Math.sin(now / 4200) * 0.16), el = 0.13, fov = 0.5;
-      const dist = cam.r / Math.sin(fov / 2) * (W > H ? 0.92 : 1.0) * Math.max(1, H / W * 0.95);
+      const tf = Math.tan(fov / 2), dist = Math.max(cam.hz / tf, cam.hh / (tf * W / H)) * 1.1; // le plus grand possible sans rien couper
       const oeil = [cam.c[0] + Math.sin(az) * Math.cos(el) * dist, cam.c[1] - Math.cos(az) * Math.cos(el) * dist, cam.c[2] + Math.sin(el) * dist];
       const P = persp(fov, W / H, 0.1, 30), V = regarder(oeil, cam.c, [0, 0, 1]);
       const PV = new Float32Array(16); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { let s = 0; for (let k = 0; k < 4; k++) s += P[k * 4 + j] * V[i * 4 + k]; PV[i * 4 + j] = s; }
@@ -233,7 +234,7 @@ void main() {
       // agrès (barres, disques), position interpolée
       if (C.agres.length) {
         gl.disableVertexAttribArray(aJ); gl.disableVertexAttribArray(aW); gl.vertexAttrib4f(aJ, 0, 0, 0, 0); gl.vertexAttrib4f(aW, 1, 0, 0, 0);
-        gl.uniform1f(u.uRigide, 1); gl.uniform3fv(u.uCoul, coul === BLEU ? [0.012, 0.03, 0.42] : [0.05, 0.052, 0.06]); gl.uniform1f(u.uBrill, 1);
+        gl.uniform1f(u.uRigide, 1); gl.uniform3fv(u.uCoul, coul === BLEU ? BLEU : [0.05, 0.052, 0.06]); gl.uniform1f(u.uBrill, 1);
         let geo = null;
         C.agres.forEach(g => {
           const G = g.t === 'b' ? R.cube : R.cyl;
@@ -251,8 +252,7 @@ void main() {
         qualS += (qual - qualS) * Math.min(1, dt / 260);
         amp = qualS <= 0.001 ? 0.07 : 0.32 + 0.68 * Math.min(1, qualS);
         if (o.auto !== false && !reduit() && now > pauseJusqua) cibleT += dt / 1000 * (D.F / (DUREE[exo] || 2.3)) * vit * (qualS <= 0.001 ? 0.35 : 0.6 + 0.5 * Math.min(1, qualS));
-        temps += (cibleT - temps) * Math.min(1, dt / 70); // l'humain suit la règle sous le doigt, en douceur
-        if (qualS < 0.4 && !reduit()) temps += Math.sin(now / 38) * 0.06 * (0.4 - qualS) * D.F / 12; // petit tremblement quand c'est dur
+        temps += (cibleT - temps) * Math.min(1, dt / 160); // l'humain suit la règle sous le doigt, en douceur
         dessiner(now);
       }
       raf = requestAnimationFrame(boucle);
@@ -261,7 +261,7 @@ void main() {
     pret.then(jouer, () => {});
     return {
       el: cv, pret,
-      avancer(n) { if (!D) return; cibleT += n * D.F / 12; pauseJusqua = performance.now() + 900; },
+      avancer(n) { if (!D) return; cibleT += Math.max(-1, Math.min(1, n)) * D.F / 40; pauseJusqua = performance.now() + 250; },
       niveau(x) { qual = Math.max(0, Math.min(1.2, x)); },
       changer(n) { exo = n; temps = cibleT = 0; if (D) cadrer(false); },
       forme(f) { Object.assign(frm, f); if (D) appliquerForme(); },

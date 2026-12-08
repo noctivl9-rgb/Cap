@@ -68,16 +68,22 @@ button.ui-lien, .ui-lien { display: inline-flex; align-items: center; justify-co
   content: "" !important; display: block !important; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: -1; transform: none !important; opacity: 1 !important;
   background: linear-gradient(155deg, rgba(255,255,255,.75) 0%, rgba(255,255,255,.18) 22%, rgba(255,255,255,.06) 50%, rgba(255,255,255,.14) 78%, rgba(255,226,196,.55) 100%) !important;
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-/* éclat : petite étoile de lumière posée sur le bord haut, qui glisse doucement */
+/* reflet : un filet de lumière fin qui épouse le bord haut (il glisse doucement avec --mx), et un voile doux
+   à l'intérieur du haut du bouton. Pas d'étoile ni de point brillant. */
 :root .ui-btn:not(.gris)::after, :root .btn.btn:not(.secondary):not(.tinted):not(.text):not(.danger)::after, :root .fx .fx-btn.fx-btn:not(:disabled)::after, :root .nv-go.nv-go::after,
 :root .ui-rond::after, :root .round:not(.plein)::after, :root .nv-rond::after, :root .pg2-rond::after, :root .vz-rond::after, :root .ef-rond::after, :root .pz-rond::after, :root .st2-rond::after, :root .fx-rond.fx-rond::after, :root .tabbar.nav5 .nav-plus.nav-scan::after {
-  content: "" !important; display: block !important; position: absolute; top: -16px; left: calc(12% + var(--mx, .5) * 66%); width: 34px; height: 32px; margin-left: -17px; pointer-events: none; z-index: 2;
-  right: auto !important; bottom: auto !important; transform: none !important; opacity: .95 !important; border-radius: 0 !important; box-shadow: none !important;
-  background: radial-gradient(circle at 50% 50%, #fff 0 1.2px, rgba(255,246,232,.75) 2.4px, rgba(255,214,170,.28) 7px, rgba(255,200,150,0) 15px),
-              linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.85) 50%, rgba(255,255,255,0) 100%) 50% 50% / 100% 1px no-repeat,
-              linear-gradient(0deg, rgba(255,255,255,0) 15%, rgba(255,255,255,.6) 50%, rgba(255,255,255,0) 85%) 50% 50% / 1px 60% no-repeat !important; }
+  content: "" !important; display: block !important; position: absolute; inset: 0 !important; width: auto; height: auto; margin: 0; pointer-events: none; z-index: -1;
+  transform: none !important; opacity: 1 !important; border-radius: inherit !important; box-shadow: none !important;
+  background: radial-gradient(46% 70% at calc(20% + var(--mx, .5) * 60%) 0%, rgba(255,255,255,.16), rgba(255,255,255,0) 72%) !important;
+  -webkit-mask: none; mask: none; }
+/* le filet lui-même : posé sur le liseré, plus net au centre, il s'efface vers les côtés */
+:root .ui-btn:not(.gris)::before, :root .btn.btn:not(.secondary):not(.tinted):not(.text):not(.danger)::before, :root .fx .fx-btn.fx-btn:not(:disabled)::before, :root .nv-go.nv-go::before {
+  background: radial-gradient(38% 3px at calc(20% + var(--mx, .5) * 60%) 0%, rgba(255,255,255,.95), rgba(255,255,255,0) 100%),
+              linear-gradient(180deg, rgba(255,255,255,.34) 0%, rgba(255,255,255,.08) 45%, rgba(255,255,255,.05) 70%, rgba(255,255,255,.16) 100%) !important; }
+:root .ui-rond::before, :root .round:not(.plein)::before, :root .nv-rond::before, :root .pg2-rond::before, :root .vz-rond::before, :root .ef-rond::before, :root .pz-rond::before, :root .st2-rond::before, :root .fx-rond.fx-rond::before, :root .tabbar.nav5 .nav-plus.nav-scan::before {
+  background: linear-gradient(180deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,.1) 40%, rgba(255,255,255,.04) 70%, rgba(255,255,255,.12) 100%) !important; }
 :root .ui-rond::after, :root .round:not(.plein)::after, :root .nv-rond::after, :root .pg2-rond::after, :root .vz-rond::after, :root .ef-rond::after, :root .pz-rond::after, :root .st2-rond::after, :root .fx-rond.fx-rond::after, :root .tabbar.nav5 .nav-plus.nav-scan::after {
-  top: -9px; left: auto; right: -6px !important; margin-left: 0; width: 30px; height: 28px; }
+  background: radial-gradient(70% 50% at 50% 0%, rgba(255,255,255,.2), rgba(255,255,255,0) 75%) !important; }
 /* secondaire : même verre, sans éclat, texte un peu plus doux */
 :root .ui-btn.gris, :root .btn.btn.secondary, :root .btn.btn.tinted, :root .btn.btn.danger { color: rgba(255,255,255,.88) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 6px 18px rgba(0,0,0,.45) !important; }
 :root .btn.btn.danger, :root .btn.btn.danger-t { color: #ff453a !important; }
