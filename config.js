@@ -10,6 +10,6 @@ window.CAP_CONFIG = {
   supabaseUrl: 'https://efygycmuwucrngqujsui.supabase.co',
   supabaseAnonKey: 'sb_publishable_KWDXkbadqXjWlT0XIIn0yQ_RpWVpNYc',
   ia: false,
-  iaFournisseur: 'gemini', // fournisseur de la fonction cap-ai : 'gemini' (offre gratuite de Google) ou 'claude'
+  iaFournisseur: 'mistral', // fournisseur de la fonction cap-ai : 'mistral' (offre gratuite), 'gemini' (Google) ou 'claude'
   inscriptionOuverte: false
 };

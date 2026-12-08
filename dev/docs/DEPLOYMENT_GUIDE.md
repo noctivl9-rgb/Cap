@@ -96,7 +96,31 @@ seule l'IA (scan photo, coach) est payante, à l'usage. Ne colle jamais une clé
 Vérification : Supabase → Table Editor → `cap_docs` affiche les lignes envoyées ; un deuxième appareil connecté
 au même compte retrouve le profil.
 
-### IA côté serveur avec Gemini (gratuit)
+### IA côté serveur avec Mistral (gratuit, choix actuel)
+
+Le 08/12/2026, Google a refusé l'offre gratuite de Gemini sur le projet créé (« le niveau sans frais n'est pas disponible
+pour ce projet ») et demandait une carte bancaire. Cap utilise donc l'offre gratuite « Experiment » de Mistral : pas de
+carte, numéro de téléphone vérifié à l'inscription, limites de débit. Contrepartie : **Mistral peut utiliser les
+demandes pour améliorer ses modèles** ; l'appli le dit dans Profil › Confidentialité et IA. Compte d'un adulte.
+
+1. Sur console.mistral.ai : créer le compte, choisir l'offre **Experiment** (gratuite), puis **API Keys → Create new key**.
+   La clé ne se colle jamais dans une conversation ni dans un fichier.
+2. Dans un terminal, depuis le dossier `cap` :
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref efygycmuwucrngqujsui
+   npx supabase secrets set MISTRAL_API_KEY=<clé>         # tapée dans le terminal, jamais dans un fichier du dépôt
+   npx supabase secrets set CAP_ORIGINE=https://noctivl9-rgb.github.io
+   bash dev/scripts/sync-shared.sh
+   npx supabase functions deploy cap-ai
+   ```
+   Modèles : `mistral-medium-latest` pour construire le programme, `mistral-small-latest` (lit aussi les photos) pour le
+   scan et le coach, et en secours. Si `MISTRAL_API_KEY` est définie, elle passe avant Gemini et Claude.
+3. Dans `config.js` : `ia: true` (`iaFournisseur: 'mistral'` est déjà en place), committer, pousser.
+
+Test de la traduction Mistral : `node supabase/tests/cap-ai-mistral-test.mjs`.
+
+### IA côté serveur avec Gemini (gratuit si Google l'accorde au projet)
 
 L'offre gratuite de l'API Gemini (Google) suffit pour Cap. Contreparties : quotas journaliers limités (affichés dans
 Google AI Studio, par projet) et **Google peut utiliser les demandes pour améliorer ses produits** ; l'appli le dit dans
