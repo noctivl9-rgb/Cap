@@ -10,5 +10,6 @@ window.CAP_CONFIG = {
   supabaseUrl: '',
   supabaseAnonKey: '',
   ia: false,
+  iaFournisseur: 'gemini', // fournisseur de la fonction cap-ai : 'gemini' (offre gratuite de Google) ou 'claude'
   inscriptionOuverte: false
 };

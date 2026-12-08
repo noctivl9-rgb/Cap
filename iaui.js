@@ -12,12 +12,23 @@
   const etat = () => window.CapContrats.statutIA(() => !!(IA() && IA().dispo()));
 
   // ------------------------------------------------------------ Attente réelle (aucune fausse progression)
-  function attente(titre, texte) {
+  // lu : ce qui est vraiment envoyé à l'IA, affiché ligne par ligne pendant qu'elle travaille
+  function attente(titre, texte, lu) {
     const { h, sheet } = U();
     const ac = new AbortController();
-    const close = sheet(titre, [h('p', { class: 'sub' }, texte), h('p', { class: 'foot muted' }, 'Le modèle travaille vraiment : cela prend en général 20 secondes à 2 minutes. Rien n’est modifié tant que la réponse n’a pas été vérifiée.'), h('div', { class: 'ia-attente', role: 'status', 'aria-live': 'polite' }, h('i'), h('i'), h('i')), h('button', { class: 'btn secondary', type: 'button', onclick: () => { ac.abort(); close(); } }, 'Annuler')], { focus: false, onClose: () => ac.abort() });
+    const liste = h('ol', { class: 'ia-lu', 'aria-label': 'Ce que l’IA reçoit' });
+    const close = sheet(titre, [h('p', { class: 'sub' }, texte), liste, h('div', { class: 'ia-attente', role: 'status', 'aria-live': 'polite' }, h('i'), h('i'), h('i')), h('p', { class: 'foot muted' }, 'L’IA travaille vraiment : en général 20 secondes à 2 minutes. Rien ne change tant que Cap n’a pas vérifié sa réponse.'), h('button', { class: 'btn secondary', type: 'button', onclick: () => { ac.abort(); close(); } }, 'Annuler')], { focus: false, onClose: () => ac.abort() });
+    (lu || []).filter(x => x && x[1]).forEach((x, i) => setTimeout(() => { if (!ac.signal.aborted && liste.isConnected) liste.appendChild(h('li', { class: 'ia-lu-l' }, h('span', null, x[0]), h('b', null, x[1]))); }, 250 + i * 420));
     return { close, signal: ac.signal };
   }
+  const OBJ = { perdre: 'Perdre du gras', maintenir: 'Maintenir', prendre: 'Prendre du muscle' };
+  const NIVX = { debutant: 'Débutant', intermediaire: 'Intermédiaire', avance: 'Avancé' };
+  const MATX = { halteres: 'haltères', elastique: 'élastique', barre: 'barre', traction: 'barre de traction', banc: 'banc', machine: 'machine', poulie: 'poulie' };
+  const CONTX = { douleur: 'douleur', sante: 'santé suivie', grossesse: 'grossesse' };
+  const luProgramme = (p, d) => [['Objectif', OBJ[p.objectif] || p.objectif], ['Poids', p.poids ? p.poids + ' kg' + (p.cible && p.objectif !== 'maintenir' ? ' → ' + p.cible + ' kg' : '') : null],
+    ['Calories', d.phys && d.phys.ok ? Number(d.phys.kcal).toLocaleString('fr-FR') + ' kcal / jour' : null], ['Séances', p.jours ? p.jours + ' × ' + (p.minutes || 45) + ' min' : null], ['Niveau', NIVX[p.niveau] || p.niveau],
+    ['Lieu', p.lieu === 'salle' ? 'En salle' : p.lieu === 'maison' ? 'À la maison' + ((p.materielSport || []).filter(m => m !== 'aucun').length ? ' (' + p.materielSport.filter(m => m !== 'aucun').map(m => MATX[m] || m).join(', ') + ')' : '') : null],
+    ['Contraintes', (p.contraintes || []).filter(c => c !== 'aucune').map(c => CONTX[c] || c).join(', ') || null], ['Séances faites', (U().S.seances || []).length ? String(U().S.seances.length) : null]];
   function echec(r, fallback) {
     const { h, sheet } = U();
     let texte;
@@ -33,7 +44,7 @@
     const { put, toast, S, dayId } = U(), p = d.p;
     const doc = d.progIA ? d.progIA.doc : null;
     const ctx = { prog: d.progRegles, energie: d.energie, physique: d.phys, tendance: window.CapEngine.tendance(S.pesees), seances: S.seances, precedent: doc ? doc.brut : null, changements: d.progIA ? d.progIA.changements : [], registre: Mx() ? Mx().REGISTRE : [] };
-    const w = attente(doc ? 'Adaptation du programme' : 'Création du programme', 'L’IA analyse tes objectifs, ta dépense estimée, ton niveau, ton temps, ton matériel, tes contraintes et tes séances passées.');
+    const w = attente(doc ? 'Adaptation du programme' : 'Création du programme', 'L’IA construit ton programme à partir de tes réponses :', luProgramme(p, d));
     const r = await IA().programme(p, ctx, { signal: w.signal });
     if (w.signal.aborted) return;
     w.close();

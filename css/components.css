@@ -134,3 +134,9 @@ details.session[open] summary .chev{transform:rotate(90deg)}
 .loader div svg.i{width:18px;height:18px;opacity:0;transition:opacity var(--d2)}
 .loader div.ok svg.i{opacity:1;color:var(--good)}
 
+/* ce que l'IA reçoit, ligne par ligne pendant qu'elle travaille */
+.ia-lu{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.ia-lu-l{display:flex;justify-content:space-between;gap:12px;padding:9px 2px;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px;animation:iaLu .5s cubic-bezier(.22,1,.36,1) both}
+.ia-lu-l span{color:rgba(235,235,245,.55)}.ia-lu-l b{font-weight:600;text-align:right}
+@keyframes iaLu{from{opacity:0;transform:translateY(8px);filter:blur(4px)}to{opacity:1;transform:none;filter:none}}
+@media (prefers-reduced-motion:reduce){.ia-lu-l{animation:none}}
