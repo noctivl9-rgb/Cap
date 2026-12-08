@@ -100,7 +100,7 @@ button.ui-lien, .ui-lien { display: inline-flex; align-items: center; justify-co
 .tabbar.nav5 .nav-plus.nav-scan svg.i { color: #fff !important; }
 
 /* ---- Titres en chrome (comme « Pro ») : blanc en haut, bande grise marquée au milieu, bas clair, reflet qui passe */
-.lt h1, .nb-tete h1, main h1, .fx .fx-titre, .fx .fx-titre .fx-m, .nb-gros, .fx .hero b, .sc3-t, .nv-q, .nv-glob, .vz-t, .sg-titre, .td-titre {
+.lt h1, .nb-tete h1, main h1, .fx .fx-titre, .fx .fx-titre .fx-m, .nb-gros, .fx .hero b, .sc3-t, .nv-q, .nv-glob, .vz-t, .sg-titre, .td-titre, .fg-titre {
   color: #d8d9de;
   background-image:
     linear-gradient(105deg, rgba(255,255,255,0) 40%, rgba(255,255,255,.9) 50%, rgba(255,255,255,0) 60%),

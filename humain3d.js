@@ -291,7 +291,7 @@ void main() {
       el: cv, pret,
       avancer(n) { if (!D) return; cibleT += Math.max(-1, Math.min(1, n)) * D.F / 40; pauseJusqua = performance.now() + 250; },
       niveau(x) { qual = Math.max(0, Math.min(1.2, x)); },
-      changer(n) { exo = n; temps = cibleT = 0; if (D) cadrer(false); },
+      changer(n) { exo = n; temps = cibleT = 0; if (D) { cadrer(true); cam.v = [0, 0, 0]; } }, // caméra replacée d'un coup (le changement se fait caché par la transition)
       forme(f) { Object.assign(frm, f); if (D) appliquerForme(); },
       peau(c) { coul = c || BLEU; },
       arreter() { actif = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
