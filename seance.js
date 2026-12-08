@@ -14,6 +14,7 @@
     const douleur = (p.contraintes || []).indexOf('douleur') >= 0;
     const ex = se.exercices || [];
     const st = { i: -1, series: ex.map(() => 0), repos: null, fin: null, debut: null, pauseMs: 0, pauseDebut: null, remplaces: {}, genes: [] };
+    let routine = null, icRetour = null; // cartes de l'avant-séance (routine.js)
     const nomEx = k => st.remplaces[k] ? st.remplaces[k].vers : ex[k].nom;
     const ecoule = () => st.debut ? Math.max(0, (st.pauseDebut || Date.now()) - st.debut - st.pauseMs) : 0;
     const chrono = h('span', { class: 'sg-temps num', 'aria-label': 'Temps de séance' });
@@ -29,14 +30,14 @@
     const nEl = ov.querySelector('.sg-n');
     document.body.appendChild(ov); document.body.classList.add('sg-ouvert');
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(l => { verrou = l; }, () => {}); } catch (e) { /* facultatif */ }
-    function fermer() { stopRepos(); clearInterval(tickT); document.removeEventListener('keydown', clavier); document.removeEventListener('focusin', garderFocus); ov.remove(); document.body.classList.remove('sg-ouvert'); if (verrou) { verrou.release().catch(() => {}); verrou = null; } if (prec && prec.focus) prec.focus(); }
+    function fermer() { if (routine) { routine.arreter(); routine = null; } stopRepos(); clearInterval(tickT); document.removeEventListener('keydown', clavier); document.removeEventListener('focusin', garderFocus); ov.remove(); document.body.classList.remove('sg-ouvert'); if (verrou) { verrou.release().catch(() => {}); verrou = null; } if (prec && prec.focus) prec.focus(); }
     ferme.addEventListener('click', () => { if (st.i < 0 || st.i >= ex.length) { fermer(); return; } quitter(); });
     const clavier = e => { if (e.key === 'Escape') { e.preventDefault(); ferme.click(); } };
     const garderFocus = e => { if (!ov.contains(e.target)) titre.focus({ preventScroll: true }); };
     document.addEventListener('keydown', clavier); document.addEventListener('focusin', garderFocus);
     function stopRepos() { if (st.repos) { clearInterval(st.repos.iv); st.repos = null; } }
     function majProg() { const faits = st.series.filter((n, k) => n >= (ex[k].series || 1)).length; prog.style.setProperty('--p', ex.length ? faits / ex.length : 0); prog.setAttribute('aria-valuenow', String(faits)); nEl.textContent = st.i >= 0 && st.i < ex.length ? (st.i + 1) + ' / ' + ex.length : ''; }
-    function poser(t, kids, actions) { titre.textContent = t; corps.textContent = ''; barre.textContent = ''; U().add(corps, kids); U().add(barre, actions); majProg(); titre.focus({ preventScroll: true }); ov.scrollTop = 0; }
+    function poser(t, kids, actions) { ov.classList.remove('sg-routine'); if (icRetour !== null) { ferme.innerHTML = icRetour; icRetour = null; } if (routine) { routine.arreter(); routine = null; } titre.textContent = t; corps.textContent = ''; barre.textContent = ''; U().add(corps, kids); U().add(barre, actions); majProg(); titre.focus({ preventScroll: true }); ov.scrollTop = 0; }
 
     pauseBtn.addEventListener('click', () => pause());
     function pause() {
@@ -65,14 +66,24 @@
       const alt = ex[i].alternative; if (!alt) return;
       st.remplaces[i] = { de: ex[i].nom, vers: alt }; exercice(i);
     }
+    // Séances faites cette semaine (lundi → dimanche) / séances prévues par le programme
+    function semaine() {
+      const d = new Date(), lundi = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)), id = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0');
+      const debut = id(lundi), jours = new Set((U().S.seances || []).filter(l => l && l.date && l.date >= debut).map(l => l.date));
+      return { faites: jours.size, prevues: Math.max(1, Number(p.jours) || 3) };
+    }
     function accueil() {
       st.i = -1;
+      const sm = semaine();
+      const rt = window.CapRoutine ? window.CapRoutine.creer({ se, noms: ex.map((e, k) => nomEx(k)), faites: sm.faites, prevues: sm.prevues }) : null;
       poser(se.nom, [
+        rt ? rt.el : null,
         h('p', { class: 'sg-lead' }, se.duree + ' min · ' + ex.length + ' exercice' + (ex.length > 1 ? 's' : '') + ' · ' + se.objectif),
         se.echauffement && se.echauffement !== 'Aucun' ? h('div', { class: 'sg-bloc' }, h('h2', null, 'Échauffement'), h('p', null, se.echauffement)) : null,
         douleur ? h('div', { class: 'sg-limite', role: 'note' }, h('b', null, 'Limite appliquée'), h('p', null, 'Tu as signalé une douleur : si un mouvement la réveille, arrête-le et prends l’alternative. Une douleur vive ou qui dure se montre à un médecin.')) : null,
-        h('ol', { class: 'sg-plan' }, ex.map(e => h('li', null, h('span', null, e.nom), h('b', null, e.type === 'cardio' ? e.reps : e.series + ' × ' + e.reps))))
+        rt ? null : h('ol', { class: 'sg-plan' }, ex.map(e => h('li', null, h('span', null, e.nom), h('b', null, e.type === 'cardio' ? e.reps : e.series + ' × ' + e.reps))))
       ], [h('button', { class: 'btn sg-go', type: 'button', onclick: () => { if (!st.debut) st.debut = Date.now(); pauseBtn.hidden = false; exercice(0); } }, 'Commencer')]);
+      if (rt) { routine = rt; ov.classList.add('sg-routine'); icRetour = ferme.innerHTML; ferme.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>'; }
     }
     function exercice(i) {
       stopRepos(); st.i = i; const e = ex[i], cardio = e.type === 'cardio', total = e.series || 1;
