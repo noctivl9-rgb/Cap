@@ -96,7 +96,60 @@ seule l'IA (scan photo, coach) est payante, à l'usage. Ne colle jamais une clé
 Vérification : Supabase → Table Editor → `cap_docs` affiche les lignes envoyées ; un deuxième appareil connecté
 au même compte retrouve le profil.
 
-### IA côté serveur (facultatif, payant à l'usage)
+### IA côté serveur avec Mistral (gratuit, choix actuel)
+
+Le 08/12/2026, Google a refusé l'offre gratuite de Gemini sur le projet créé (« le niveau sans frais n'est pas disponible
+pour ce projet ») et demandait une carte bancaire. Cap utilise donc l'offre gratuite « Experiment » de Mistral : pas de
+carte, numéro de téléphone vérifié à l'inscription, limites de débit. Contrepartie : **Mistral peut utiliser les
+demandes pour améliorer ses modèles** ; l'appli le dit dans Profil › Confidentialité et IA. Compte d'un adulte.
+
+1. Sur console.mistral.ai : créer le compte, choisir l'offre **Experiment** (gratuite), puis **API Keys → Create new key**.
+   La clé ne se colle jamais dans une conversation ni dans un fichier.
+2. Dans un terminal, depuis le dossier `cap` :
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref efygycmuwucrngqujsui
+   npx supabase secrets set MISTRAL_API_KEY=<clé>         # tapée dans le terminal, jamais dans un fichier du dépôt
+   npx supabase secrets set CAP_ORIGINE=https://noctivl9-rgb.github.io
+   bash dev/scripts/sync-shared.sh
+   npx supabase functions deploy cap-ai
+   ```
+   Modèles : `mistral-medium-latest` pour construire le programme, `mistral-small-latest` (lit aussi les photos) pour le
+   scan et le coach, et en secours. Si `MISTRAL_API_KEY` est définie, elle passe avant Gemini et Claude.
+3. Dans `config.js` : `ia: true` (`iaFournisseur: 'mistral'` est déjà en place), committer, pousser.
+
+Test de la traduction Mistral : `node supabase/tests/cap-ai-mistral-test.mjs`.
+
+### IA côté serveur avec Gemini (gratuit si Google l'accorde au projet)
+
+L'offre gratuite de l'API Gemini (Google) suffit pour Cap. Contreparties : quotas journaliers limités (affichés dans
+Google AI Studio, par projet) et **Google peut utiliser les demandes pour améliorer ses produits** ; l'appli le dit dans
+Profil › Confidentialité et IA. Comme pour Supabase, le compte Google qui crée la clé doit être celui d'un adulte.
+
+1. Sur aistudio.google.com (compte Google d'un adulte) : **Get API key → Create API key**. Ne pas ajouter de moyen de
+   paiement : la clé reste sur l'offre gratuite. La clé ne se colle jamais dans une conversation ni dans un fichier.
+2. Dans un terminal, depuis le dossier `cap` (la CLI Supabase se lance avec `npx`, rien à installer) :
+   ```bash
+   npx supabase login
+   npx supabase link --project-ref <identifiant du projet>
+   npx supabase secrets set GEMINI_API_KEY=<clé>          # tapée dans le terminal, jamais dans un fichier du dépôt
+   npx supabase secrets set CAP_ORIGINE=https://noctivl9-rgb.github.io
+   bash dev/scripts/sync-shared.sh
+   npx supabase functions deploy cap-ai
+   ```
+   Avant le déploiement, exécuter aussi `supabase/migrations/20261110120000_cap_generations.sql` dans le SQL Editor.
+   Modèles utilisés (gratuits) : `gemini-3.8-flash` pour construire le programme, `gemini-3.5-flash-lite` pour le scan
+   et le coach, et en secours quand le quota du premier est épuisé. Réglables : `CAP_MODELE_GENERATION`, `CAP_MODELE`,
+   `CAP_MODELE_SECOURS`. La recherche web pour les activités n'existe pas dans l'offre gratuite : elle reste coupée.
+3. Dans `config.js` : `ia: true` (et `iaFournisseur: 'gemini'`, déjà en place), committer, pousser.
+
+Vérification : depuis la version GitHub connectée, Programme → « Générer mon programme avec l'IA » ; Supabase →
+Table Editor → `cap_ai_usage` montre le compteur du jour. Test de la traduction Gemini : `node supabase/tests/cap-ai-gemini-test.mjs`.
+
+### IA côté serveur avec Claude (facultatif, payant à l'usage)
+
+Si `GEMINI_API_KEY` est définie, c'est Gemini qui répond ; pour utiliser Claude, ne définir que `ANTHROPIC_API_KEY`
+et mettre `iaFournisseur: 'claude'` dans `config.js`.
 
 1. Le parent crée un compte sur platform.claude.com, ajoute un moyen de paiement, fixe une **limite de dépense mensuelle**
    (par exemple 5 $), crée une clé API.

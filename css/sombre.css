@@ -1,0 +1,118 @@
+/* Cap — thème noir façon iOS de toute l'appli (chargé en dernier), d'après les modèles useprocess.xyz :
+   fond noir, cartes gris foncé #1d1f25 (#272a31 à l'intérieur), titres en gras, texte gris iOS,
+   boutons gris translucides, couleurs d'état iOS (vert, orange, rouge, bleu) utilisées avec parcimonie. */
+:root {
+  color-scheme: dark;
+  --bg: #12141a; --surface: #1d1f25; --ink: #f5f5f7; --ink-2: rgba(245,245,247,.74); --muted: #8e8e93; --faint: #5c5c61;
+  --line: rgba(255,255,255,.08); --fill: rgba(255,255,255,.06); --fill-2: rgba(255,255,255,.10);
+  --accent: #f5f5f7; --accent-soft: rgba(255,255,255,.07); --steel: #9fb0c0;
+  --matte: linear-gradient(180deg,#38383c,#272a31);
+  --silver: linear-gradient(180deg,#f5f5f7,#dcdce0);
+  --body: #ff9f6b; --body-soft: rgba(255,159,107,.14);
+  --money: #30d158; --money-soft: rgba(48,209,88,.14);
+  --warn: #ff9f0a; --warn-soft: rgba(255,159,10,.14);
+  --bad: #ff453a; --bad-soft: rgba(255,69,58,.14);
+  --good: #30d158; --info: #0a84ff;
+  --shadow: none;
+  --glass: rgba(29,31,37,.72); --glass-strong: rgba(29,31,37,.9); --glass-edge: rgba(255,255,255,.06); --glass-shadow: 0 10px 30px rgba(0,0,0,.25);
+  --obsidienne: #272a31; --graphite: #303034; --blanc-casse: #12141a; --argent-min: #8e9298;
+  --corps: #ff9f6b; --corps-fonce: #ffb48a; --argent: #30d158; --projet: #a7b0bc;
+  --hair: rgba(255,255,255,.08);
+}
+html { background: #12141a; }
+body { color: var(--ink); background: #12141a; }
+
+/* ==== automatique : début (dev/scripts/theme-sombre.py) ==== */
+.glass::before{background:linear-gradient(180deg,rgba(29,31,37,0.55),rgba(255,255,255,0) 45%)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:rgba(29,31,37,0.94)}}
+.tabbar .pill{background:rgba(29,31,37,0.75)}
+.scrim{background:rgba(255,255,255,0.2)}
+.wl-halo{background:radial-gradient(closest-side,rgba(39,42,49,0.13),rgba(39,42,49,0))}
+.lg-sheen{background:linear-gradient(105deg,transparent 30%,rgba(255,255,255,0) 40%,rgba(29,31,37,0.9) 50%,rgba(255,255,255,0) 60%,transparent 70%) no-repeat}
+.sk-spark::before{background:conic-gradient(from 0deg,transparent 0 340deg,#1d1f25 360deg)}
+.btn::after{background:linear-gradient(90deg,transparent,rgba(39,42,49,0.55),transparent)}
+.btn.secondary,.btn.tinted{background:repeating-linear-gradient(90deg,rgba(255,255,255,0.01) 0 1px,transparent 1px 3px),linear-gradient(180deg,#1d1f25,#1d1f25)}
+.btn.secondary::before,.btn.tinted::before{background:linear-gradient(105deg,transparent 35%,rgba(29,31,37,0.9) 50%,transparent 65%)}
+.btn:disabled{background:#272a31}
+.chip.info{background:rgba(255,255,255,0.06)}
+.glass::after{background:linear-gradient(140deg,rgba(29,31,37,0.95),rgba(255,255,255,.15) 35%,rgba(255,255,255,0) 55%,rgba(29,31,37,0.55) 100%)}
+.segs{background:rgba(255,255,255,0.05)}
+.segs button.on{background:#1d1f25}
+.td-prio.calme{background:#1d1f25}
+.ph-apercu{background:rgba(255,255,255,0.05)}
+.ph-vign img{background:rgba(255,255,255,0.05)}
+.ph-haut{border-left:2px solid rgba(255,255,255,0.12)}
+.pg-hero.faite{background:#1d1f25}
+.tag.calc{background:rgba(255,255,255,0.06)}
+.tag.corrige{background:rgba(255,255,255,0.07)}
+.sg-x{background:rgba(255,255,255,0.05)}
+.sg-prog{background:rgba(255,255,255,0.07)}
+.pg-hero.faite .btn.secondary{background:rgba(255,255,255,0.05)!important}
+.scan-info{background:rgba(255,255,255,0.05)}
+.jr-coach{background:rgba(255,255,255,0.05)!important}
+.jr-jauge{background:rgba(255,255,255,0.07)}
+.jr-barre{background:rgba(255,255,255,0.07)}
+.jr-mini{background:rgba(255,255,255,0.05)!important}
+.ag-alerte b{color:#ffffff}
+.ag-decision.faite{background:#1d1f25}
+.pj-opt.fort{background:#1d1f25}
+.pc-coach{background:rgba(255,255,255,0.05)!important}
+.td-flamme{background:rgba(255,255,255,0.05)}
+.fl-c{background:rgba(255,255,255,0.05)}
+.fl-c.repos{background:rgba(255,255,255,0.03)}
+.fl-c.neutre{background:rgba(255,255,255,0.05)}
+.fl-c.manque{background:rgba(255,255,255,0.07)}
+.fl-paliers li{background:rgba(255,255,255,0.04)}
+.sg textarea{background:#1d1f25}
+.bp-dispo{background:#1d1f25}
+.cf-f{background:rgba(255,255,255,0.04)}
+.chip-btn{background:#1d1f25}
+.an-fond{stroke:rgba(255,255,255,0.08)}
+.tu{background:#1d1f25}
+.br i{background:rgba(255,255,255,0.13)}
+.br.nul i{background:rgba(255,255,255,0.05)}
+.td-anneaux{background:#1d1f25}
+.td-chip{background:#1d1f25}
+.td-verif-b{color:rgba(255,255,255,0.78)}
+.pg-j-o{background:rgba(255,255,255,0.04)}
+.pg-j.manque .pg-j-o{background:rgba(255,255,255,0.07)}
+.pg-conseil{background:rgba(255,255,255,0.05)}
+.pg-fiche{background:#1d1f25}
+.pg-n{background:rgba(255,255,255,0.06)}
+.jr-resume.v2{background:#1d1f25}
+.pr-ecart{background:rgba(255,255,255,0.05)}
+.carte{background:#1d1f25}
+.ag-hypo2{border:1px dashed var(--hair, rgba(255,255,255,0.16))}
+.pg-det.verif summary{color:rgba(255,255,255,0.78)}
+.pj-puce{background:#1d1f25;border:1px solid var(--hair, rgba(255,255,255,0.12))}
+.pj-exist.v2{border:1px solid var(--hair, rgba(255,255,255,0.12))}
+.pj-kpi>div{background:rgba(255,255,255,0.04)}
+.pf-et{background:#1d1f25}
+.pf-et-i{background:rgba(255,255,255,0.05)}
+.coach-act .i{color:var(--argent-texte,rgba(255,255,255,0.78))}
+details.plus{border-top:1px solid var(--hair, rgba(255,255,255,0.12))}
+/* ==== automatique : fin ==== */
+
+/* ==== réglages à la main (après la partie automatique) ==== */
+/* Police système d'Apple (SF Pro) sur iPhone, Inter auto-hébergée ailleurs */
+:root { --f: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter Cap", "Helvetica Neue", Arial, sans-serif; }
+body, button, input, textarea, select { font-family: var(--f); }
+.lt h1,.stage h1,.sec>h2,.sheet-h h2,.hero b,.stat b,.ruler-value .big,.money input,.calday,.daybtn b,.pct,.big,.tile b,.choice .ct,.btn,.sk-btn { font-stretch: 100%; }
+/* Titres en gras comme « Tes progrès », « Salut Alex » */
+h1, .lt h1, .stage h1, .nb-tete h1 { font-weight: 700 !important; letter-spacing: -.025em; }
+h2, h3 { font-weight: 600 !important; letter-spacing: -.015em; }
+b, strong, .num { font-weight: 600; }
+/* Boutons : gris translucide, texte blanc (« Continuer », « Montre-moi ») ; un seul bouton plein blanc pour l'action du jour */
+.btn { background: rgba(255,255,255,.14); color: #fff; box-shadow: none; font-weight: 600; letter-spacing: -.01em; }
+.btn::before, .btn::after { display: none; }
+.btn:disabled { background: rgba(255,255,255,.08); color: rgba(255,255,255,.35); }
+.btn.secondary, .btn.tinted { background: rgba(255,255,255,.08); color: var(--ink); }
+.btn.text { background: none; color: var(--ink); }
+.pj-go, .td-prio-go, .ag-go, .pj-hero .pj-go, .td-prio.mod-corps .td-prio-go, .pg-go, .jr-repas, .sg-serie { background: #f2f2f4 !important; color: #000 !important; box-shadow: none !important; }
+.choice[aria-checked="true"] .ci, .choice[aria-checked="true"] .ck { color: #000; }
+.bubble.me { color: #f5f5f7; }
+.switch i { background: #fff; }
+.switch.on { background: #30d158; }
+.tabbar button[aria-current="page"] { color: #fff; }
+/* Barre d'onglets : verre sombre comme iOS */
+.tabbar .pill { background: rgba(29,31,37,.82) !important; -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.08) !important; }

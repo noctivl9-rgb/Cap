@@ -1,6 +1,9 @@
 // Cap — fonction serveur « cap-ai » (Supabase Edge Function, Deno).
-// Rôle : appeler l'API Claude avec une clé gardée côté serveur, pour l'utilisateur connecté uniquement.
-// - La clé ANTHROPIC_API_KEY est un secret Supabase (supabase secrets set …) : jamais dans le dépôt ni le navigateur.
+// Rôle : appeler une IA avec une clé gardée côté serveur, pour l'utilisateur connecté uniquement.
+// - Fournisseur : Mistral (offre gratuite « Experiment ») si MISTRAL_API_KEY est définie, sinon Gemini (Google) si
+//   GEMINI_API_KEY l'est, sinon Claude si ANTHROPIC_API_KEY l'est.
+// - La clé est un secret Supabase (supabase secrets set …) : jamais dans le dépôt ni le navigateur.
+// - Offre gratuite de Gemini : Google peut utiliser les demandes pour améliorer ses produits (dit dans l'appli, Profil › Confidentialité et IA).
 // - Les consignes (prompts) sont fixées ici : le navigateur envoie seulement les données, pas les règles.
 // - Quotas par utilisateur et par jour (table cap_ai_usage), en plus de la limite de dépense réglée chez Anthropic.
 // - L'IA ne produit aucun chiffre affiché tel quel : le navigateur revalide tout (CapEngine.validerScan) et
@@ -10,12 +13,19 @@ import '../_shared/prompts.js'; // mêmes consignes que le navigateur (copie de 
 // deno-lint-ignore no-explicit-any
 const P = (globalThis as any).CapPrompts;
 
-const MODELE = Deno.env.get('CAP_MODELE') ?? 'claude-haiku-5-5';
+const MISTRAL = !!Deno.env.get('MISTRAL_API_KEY');
+const GEMINI = !MISTRAL && !!Deno.env.get('GEMINI_API_KEY');
+const GRATUIT = MISTRAL || GEMINI; // offres gratuites : pas de recherche web payante
+// Mistral : Small (lit aussi les photos) pour le quotidien, Medium pour construire un programme.
+// Gemini : Flash pour construire, Flash-Lite pour le reste (quota plus large).
+const MODELE = Deno.env.get('CAP_MODELE') ?? (MISTRAL ? 'mistral-small-latest' : GEMINI ? 'gemini-3.5-flash-lite' : 'claude-haiku-5-5');
+const MODELE_GENERATION = Deno.env.get('CAP_MODELE_GENERATION') ?? (MISTRAL ? 'mistral-medium-latest' : GEMINI ? 'gemini-3.8-flash' : MODELE);
+const MODELE_SECOURS = Deno.env.get('CAP_MODELE_SECOURS') ?? (MISTRAL ? 'mistral-small-latest' : 'gemini-3.5-flash-lite'); // si le quota gratuit du modèle principal est épuisé
 const SCANS_JOUR = Number(Deno.env.get('CAP_SCANS_JOUR') ?? '20');
 const MESSAGES_JOUR = Number(Deno.env.get('CAP_MESSAGES_JOUR') ?? '40');
 const GENERATIONS_JOUR = Number(Deno.env.get('CAP_GENERATIONS_JOUR') ?? '10');
-const MODELE_BUSINESS = Deno.env.get('CAP_MODELE_BUSINESS') ?? 'claude-sonnet-5-5';
-const WEB = Deno.env.get('CAP_WEB') === '1'; // recherche web réelle pour les activités (10 $ / 1 000 recherches)
+const MODELE_BUSINESS = Deno.env.get('CAP_MODELE_BUSINESS') ?? (GRATUIT ? MODELE_GENERATION : 'claude-sonnet-5-5');
+const WEB = Deno.env.get('CAP_WEB') === '1' && !GRATUIT; // recherche web réelle (payante ; absente des offres gratuites)
 const WEB_MAX = Number(Deno.env.get('CAP_WEB_MAX') ?? '5');
 const TACHES: Record<string, { max: number }> = { programme: { max: 9000 }, business: { max: 12000 }, questions: { max: 1200 }, pourquoi: { max: 1200 } };
 const ORIGINE = Deno.env.get('CAP_ORIGINE') ?? 'https://noctivl9-rgb.github.io';
@@ -85,6 +95,69 @@ async function claude(corps: Record<string, unknown>) {
   return { texte: t, modele, sources: [...sources] };
 }
 
+// Même demande que pour Claude (messages, system, max_tokens), traduite pour l'API Gemini
+// deno-lint-ignore no-explicit-any
+async function gemini(corps: Record<string, any>, json: boolean) {
+  const cle = Deno.env.get('GEMINI_API_KEY');
+  if (!cle) return { erreur: 'ia_non_configuree' as const };
+  // deno-lint-ignore no-explicit-any
+  const contents = (corps.messages as any[]).map((m) => ({
+    role: m.role === 'assistant' ? 'model' : 'user',
+    // deno-lint-ignore no-explicit-any
+    parts: typeof m.content === 'string' ? [{ text: m.content }] : (m.content as any[]).map((b) => b.type === 'image' ? { inline_data: { mime_type: b.source.media_type, data: b.source.data } } : { text: b.text }),
+  }));
+  const corpsG: Record<string, unknown> = { contents, generationConfig: { maxOutputTokens: Math.min(32000, (corps.max_tokens ?? 1000) * 3), temperature: 0.4, ...(json ? { responseMimeType: 'application/json' } : {}) } };
+  if (corps.system) corpsG.systemInstruction = { parts: [{ text: corps.system }] };
+  const essais = [corps.model ?? MODELE, MODELE_SECOURS].filter((x, i, a) => a.indexOf(x) === i);
+  for (const modele of essais) {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(modele) + ':generateContent', {
+      method: 'POST', headers: { 'x-goog-api-key': cle, 'content-type': 'application/json' }, body: JSON.stringify(corpsG),
+    });
+    if (r.status === 429 || r.status === 404) { console.error('API Gemini', modele, r.status); await r.body?.cancel(); continue; } // quota gratuit épuisé ou modèle retiré : modèle de secours
+    if (!r.ok) { console.error('API Gemini', modele, r.status, (await r.text()).slice(0, 300)); return { erreur: 'ia_echec' as const }; }
+    const j = await r.json();
+    const c = j.candidates?.[0];
+    // deno-lint-ignore no-explicit-any
+    const t = (c?.content?.parts ?? []).filter((p: any) => typeof p.text === 'string' && !p.thought).map((p: any) => p.text).join('');
+    if (!t) { console.error('API Gemini vide', modele, c?.finishReason, j.promptFeedback?.blockReason); return { erreur: 'ia_echec' as const }; }
+    return { texte: t, modele: j.modelVersion ?? modele, sources: [] as string[] };
+  }
+  return { erreur: 'rate_limited' as const };
+}
+
+// Même demande, traduite pour l'API Mistral (format « chat completions »)
+// deno-lint-ignore no-explicit-any
+async function mistral(corps: Record<string, any>, json: boolean) {
+  const cle = Deno.env.get('MISTRAL_API_KEY');
+  if (!cle) return { erreur: 'ia_non_configuree' as const };
+  // deno-lint-ignore no-explicit-any
+  const messages: any[] = corps.system ? [{ role: 'system', content: corps.system }] : [];
+  // deno-lint-ignore no-explicit-any
+  for (const m of corps.messages as any[]) messages.push({
+    role: m.role === 'assistant' ? 'assistant' : 'user',
+    // deno-lint-ignore no-explicit-any
+    content: typeof m.content === 'string' ? m.content : (m.content as any[]).map((b) => b.type === 'image'
+      ? { type: 'image_url', image_url: 'data:' + b.source.media_type + ';base64,' + b.source.data }
+      : { type: 'text', text: b.text }),
+  });
+  const essais = [corps.model ?? MODELE, MODELE_SECOURS].filter((x, i, a) => a.indexOf(x) === i);
+  for (const modele of essais) {
+    const r = await fetch('https://api.mistral.ai/v1/chat/completions', {
+      method: 'POST', headers: { authorization: 'Bearer ' + cle, 'content-type': 'application/json' },
+      body: JSON.stringify({ model: modele, messages, max_tokens: Math.min(32000, (corps.max_tokens ?? 1000) * 2), temperature: 0.4, ...(json ? { response_format: { type: 'json_object' } } : {}) }),
+    });
+    if (r.status === 429 || r.status === 404) { console.error('API Mistral', modele, r.status); await r.body?.cancel(); continue; } // limite gratuite atteinte ou modèle retiré : modèle de secours
+    if (!r.ok) { console.error('API Mistral', modele, r.status, (await r.text()).slice(0, 300)); return { erreur: 'ia_echec' as const }; }
+    const j = await r.json();
+    const c = j.choices?.[0]?.message?.content;
+    // deno-lint-ignore no-explicit-any
+    const t = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((p: any) => p.type === 'text').map((p: any) => p.text).join('') : '';
+    if (!t) { console.error('API Mistral vide', modele, j.choices?.[0]?.finish_reason); return { erreur: 'ia_echec' as const }; }
+    return { texte: t, modele: j.model ?? modele, sources: [] as string[] };
+  }
+  return { erreur: 'rate_limited' as const };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return erreur('requete_invalide', 405);
@@ -122,7 +195,7 @@ Deno.serve(async (req) => {
     let prompt: string = tache === 'business' ? P.business(d, WEB) : P[tache](d);
     const erreurs = Array.isArray(corps.erreurs) ? (corps.erreurs as unknown[]).filter((x) => typeof x === 'string').slice(0, 12).map((x) => (x as string).slice(0, 300)) : null;
     if (erreurs && erreurs.length) prompt = P.correction(prompt, erreurs);
-    demande = { max_tokens: TACHES[tache].max, messages: [{ role: 'user', content: prompt }] };
+    demande = { max_tokens: TACHES[tache].max, messages: [{ role: 'user', content: prompt }], model: MODELE_GENERATION };
     if (tache === 'business') {
       demande.model = MODELE_BUSINESS;
       if (WEB) demande.tools = [{ type: 'web_search_20250305', name: 'web_search', max_uses: WEB_MAX, user_location: { type: 'approximate', country: 'FR', timezone: 'Europe/Paris' } }];
@@ -151,7 +224,7 @@ Deno.serve(async (req) => {
   if (!ok) return erreur('quota_atteint', 429);
 
   // 4. Appel IA
-  const r = await claude(demande);
+  const r = MISTRAL ? await mistral(demande, type !== 'coach') : GEMINI ? await gemini(demande, type !== 'coach') : await claude(demande);
   if ('erreur' in r) return erreur(r.erreur!, r.erreur === 'ia_non_configuree' ? 503 : r.erreur === 'rate_limited' ? 429 : 502);
   if (type === 'coach') return repondre({ text: r.texte.slice(0, 2000) });
   if (type === 'generation') {

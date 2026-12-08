@@ -128,7 +128,12 @@
     const { h, S, eur, wfmt, fr } = U(), K = window.CapKit, out = [];
     if (d.corps) {
       const pes = S.pesees.filter(r => typeof r.poids === 'number').sort((a, b) => a.date.localeCompare(b.date)), last = pes[pes.length - 1];
-      out.push(K.tuile({ mod: 'corps', icone: 'scale', titre: 'Poids', valeur: last ? wfmt(last.poids) : '–', sous: last ? (d.p.cible && d.p.objectif !== 'maintenir' ? 'objectif ' + wfmt(d.p.cible) : U().fmtD(last.date)) : 'aucune pesée', vide: !last, visuel: K.courbe(pes.slice(-12).map(r => ({ x: r.date, y: r.poids })), { l: 132, h: 34 }), onclick: () => U().aller('corps', null, 'evolution'), aria: 'Poids : ' + (last ? wfmt(last.poids) : 'aucune pesée') }));
+      out.push(K.tuile({ mod: 'corps', icone: 'scale', titre: 'Poids', valeur: last ? wfmt(last.poids) : '–', sous: last ? (d.p.cible && d.p.objectif !== 'maintenir' ? 'objectif ' + wfmt(d.p.cible) : U().fmtD(last.date)) : 'aucune pesée', vide: !last, visuel: K.courbe(pes.slice(-12).map(r => ({ x: r.date, y: r.poids })), { l: 132, h: 34 }), onclick: () => (window.CapPoids ? window.CapPoids.ouvrir() : U().aller('corps', null, 'evolution')), aria: 'Poids : ' + (last ? wfmt(last.poids) : 'aucune pesée') }));
+      if (window.CapProgres) {
+        const sem = Date.now() - 7 * 864e5, jours = new Set();
+        window.CapProgres.series().forEach(x => x.pts.forEach(q => { if (q[0] >= sem) jours.add(new Date(q[0]).toDateString()); }));
+        out.push(K.tuile({ mod: 'corps', icone: 'chart', titre: 'Tes progrès', valeur: jours.size + '/7', sous: 'jours suivis cette semaine', onclick: () => window.CapProgres.ouvrir(), aria: 'Tes progrès : ' + jours.size + ' jours suivis sur 7. Ouvrir les courbes' }));
+      }
     }
     if (d.argent && d.fin && d.fin.ok) {
       const n = d.fin.niveaux, pct = n.intermediaire.montant > 0 ? Math.max(0, Math.min(1, d.fin.actuelle / n.intermediaire.montant)) : 0;
@@ -142,16 +147,20 @@
   }
   function view(d) {
     const { h, icon } = U(), K = window.CapKit;
-    const c = candidats(d), prio = c[0], suite = c.slice(1, 5), out = [];
+    const nutri = d.corps && window.CapJournal && window.CapJournal.blocNutrition;
+    const c = candidats(d).filter(x => !nutri || x.id !== 'repas'), prio = c[0], suite = c.slice(1, 5), out = [];
     const date = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
     let fl = null;
     try { fl = window.CapFlammes ? window.CapFlammes.calculer(entreeFlamme(d)) : null; } catch (e) { fl = null; }
     const prenom = (d.p.prenom || '').trim();
-    out.push(h('header', { class: 'td-head' }, h('div', { class: 'td-head-l' }, h('p', { class: 'td-date' }, date), h('h1', { class: 'td-titre' }, prenom ? 'Bonjour ' + prenom : 'Aujourd’hui')),
-      h('div', { class: 'pc-acts' },
-        fl ? h('button', { class: 'td-flamme' + (fl.aujourdhui === 'actif' ? ' allumee' : ''), type: 'button', 'aria-label': 'Flamme de régularité : ' + fl.serie + ' jour' + (fl.serie > 1 ? 's' : '') + (fl.aujourdhui === 'actif' ? ', aujourd’hui compté' : ', aujourd’hui pas encore compté'), onclick: () => feuilleFlamme(fl) }, h('span', { class: 'td-flamme-i', html: flammeSVG(fl.serie) }), h('b', { class: 'num' }, String(fl.serie))) : null,
-        h('button', { class: 'round press pc-coach', type: 'button', 'aria-label': 'Ouvrir le coach', onclick: () => (window.CapCoach ? window.CapCoach.ouvrir(d) : window.CapJournal.coach(d)) }, icon('chat')))));
-    if (K) { const a = anneauxJour(d); if (a) out.push(a); }
+    const boutonFlamme = fl ? h('button', { class: 'td-flamme' + (fl.aujourdhui === 'actif' ? ' allumee' : ''), type: 'button', 'aria-label': 'Flamme de régularité : ' + fl.serie + ' jour' + (fl.serie > 1 ? 's' : '') + (fl.aujourdhui === 'actif' ? ', aujourd’hui compté' : ', aujourd’hui pas encore compté'), onclick: () => feuilleFlamme(fl) }, h('span', { class: 'td-flamme-i', html: flammeSVG(fl.serie) }), h('b', { class: 'num' }, String(fl.serie))) : null;
+    const boutonCoach = h('button', { class: 'round press pc-coach', type: 'button', 'aria-label': 'Ouvrir le coach', onclick: () => (window.CapCoach ? window.CapCoach.ouvrir(d) : window.CapJournal.coach(d)) }, icon('chat'));
+    // Module Corps actif : Aujourd'hui en style Cal AI (calories, macros, eau, repas), puis les priorités des autres modules
+    if (nutri) out.push(window.CapJournal.enTeteNutrition(d, [boutonFlamme, h('button', { class: 'round press', type: 'button', 'aria-label': 'Ajouter', onclick: () => U().menuCentral(d) }, icon('plus')), boutonCoach]));
+    else out.push(h('header', { class: 'td-head' }, h('div', { class: 'td-head-l' }, h('p', { class: 'td-date' }, date), h('h1', { class: 'td-titre' }, prenom ? 'Bonjour ' + prenom : 'Aujourd’hui')),
+      h('div', { class: 'pc-acts' }, boutonFlamme, boutonCoach)));
+    if (nutri) window.CapJournal.blocNutrition(d).forEach(x => { if (x) out.push(x); });
+    else if (K) { const a = anneauxJour(d); if (a) out.push(a); }
     if (prio) {
       const phrase1 = prio.texte ? (prio.texte.match(/^.+?[.!?](?=\s|$)/) || [prio.texte])[0] : '';
       const ct = prio.court || (prio.texte && prio.texte.length <= 70 ? prio.texte : phrase1 && phrase1.length <= 80 ? phrase1 : null), court = !!ct;

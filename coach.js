@@ -96,7 +96,7 @@
 
   let conv = null;
   async function sauver(msgs) { try { await U().put('conversations', 'principal', { date: U().dayId(), messages: msgs.slice(-40) }); } catch (e) { /* conversation non sauvée : pas bloquant */ } }
-  function ouvrir(d) {
+  function ouvrir(d, opts) {
     const { h, sheet, savePrefs } = U(), S = U().S, prefs = S.prefs || {};
     const AI = window.CapAI;
     const doc = (S.conversations || []).find(x => x.id === 'principal');
@@ -152,9 +152,11 @@
       accords.length ? h('div', { class: 'coach-acc', role: 'group', 'aria-label': 'Données que le coach peut lire' }, h('span', { class: 'foot muted' }, 'Données lisibles :'), accords) : null,
       rapides.length ? h('div', { class: 'coach-rap' }, h('p', { class: 'foot muted' }, 'Réponses rapides · calculées par Cap'), rapides.map(r => h('button', { class: 'chip-btn', type: 'button', onclick: () => { const o = outils(d); const rep = r.rep(o); bulle('user', r.q); bulle('assistant', rep, 'cap'); conv.push({ role: 'user', content: r.q }, { role: 'assistant', content: rep, origine: 'cap' }); sauver(conv); } }, r.q))) : null,
       msgs, propZone,
-      iaOk ? null : h('div', { class: 'note', role: 'status' }, 'Questions libres indisponibles ici : dans l’appli Claude seulement.'),
+      iaOk ? null : h('div', { class: 'note', role: 'status' }, 'Questions libres indisponibles : l’IA n’est pas encore branchée. Les réponses rapides restent calculées par Cap.'),
       h('label', { class: 'field', for: 'coach-q' }, 'Ta question', q), err, h('div', { class: 'ia-actions' }, send, stop),
       conv.length ? h('button', { class: 'btn text', type: 'button', onclick: async () => { conv = []; msgs.textContent = ''; try { await U().remove('conversations', 'principal'); } catch (e) { /* déjà vide */ } } }, 'Effacer la conversation') : null], { focus: false });
+    // Question venue d'une autre page (ex. « Demander à Coach… » de la page Effort)
+    if (opts && opts.question) { if (iaOk) demander(opts.question, false); else q.value = opts.question; }
   }
   async function appliquer(pr, d) {
     const { savePrefs, toast } = U();

@@ -61,11 +61,11 @@
     B('tirage_horiz', 'Tirage horizontal poulie', 'pull_h', 'poly', 'poulie', 1, 1, [], 'Buste droit, tire vers le ventre.'),
     // Tirage vertical
     B('tractions', 'Tractions', 'pull_v', 'poly', 'traction', 3, 2, ['epaule'], 'Prise largeur d’épaules, menton au-dessus de la barre.'),
-    B('tractions_el', 'Tractions avec élastique', 'pull_v', 'poly', 'traction', 1, 2, ['epaule'], 'Élastique sous les genoux ou les pieds pour alléger.', { requiert: ['elastique'] }),
-    B('tractions_neg', 'Tractions négatives', 'pull_v', 'poly', 'traction', 1, 1, ['epaule'], 'Monte avec une chaise, descends en 4 secondes.'),
+    B('tractions_el', 'Tractions avec élastique', 'pull_v', 'poly', 'traction', 1, 2, ['epaule'], 'Élastique sous les genoux ou les pieds pour alléger.', { requiert: ['elastique'], regression: true }),
+    B('tractions_neg', 'Tractions négatives', 'pull_v', 'poly', 'traction', 1, 1, ['epaule'], 'Monte avec une chaise, descends en 4 secondes.', { regression: true }),
     B('tirage_vertical', 'Tirage vertical poulie', 'pull_v', 'poly', 'poulie', 1, 1, ['epaule'], 'Tire la barre vers le haut de la poitrine, coudes vers le bas.'),
     B('tirage_el', 'Tirage vertical élastique', 'pull_v', 'poly', 'elastique', 1, 1, [], 'Élastique accroché en haut d’une porte, tire vers la poitrine.'),
-    B('y_raise', 'Élévations en Y allongé', 'pull_v', 'iso', 'aucun', 1, 1, [], 'À plat ventre, lève les bras en Y, pouces vers le haut.'),
+    B('y_raise', 'Élévations en Y allongé', 'epaules_lat', 'iso', 'aucun', 1, 1, [], 'À plat ventre, lève les bras en Y, pouces vers le haut.'),
     // Ischios isolés
     B('leg_curl', 'Leg curl machine', 'ischios', 'iso', 'machine', 1, 1, ['genou'], 'Mouvement lent, sans décoller les hanches.'),
     B('curl_serviette', 'Leg curl au sol avec serviette', 'ischios', 'iso', 'aucun', 2, 2, ['genou'], 'En pont, glisse les talons sur une serviette.'),
@@ -93,7 +93,95 @@
     B('marche_rapide', 'Marche rapide', 'cardio', 'cardio', 'aucun', 1, 1, [], 'Tu dois pouvoir parler mais pas chanter.'),
     B('velo', 'Vélo ou vélo d’appartement', 'cardio', 'cardio', 'aucun', 1, 1, [], 'Intensité modérée.'),
     B('corde', 'Corde à sauter par blocs', 'cardio', 'cardio', 'aucun', 2, 2, ['genou', 'cheville'], '30 s de sauts, 30 s de repos.', { impact: true }),
-    B('rameur', 'Rameur', 'cardio', 'cardio', 'machine', 1, 2, ['dos'], 'Pousse avec les jambes d’abord, puis tire.')
+    B('rameur', 'Rameur', 'cardio', 'cardio', 'machine', 1, 2, ['dos'], 'Pousse avec les jambes d’abord, puis tire.'),
+    // ---- Bibliothèque élargie (variété d'un jour à l'autre)
+    // Squat
+    B('squat_sumo', 'Squat sumo haltère', 'squat', 'poly', 'halteres', 1, 1, ['genou'], 'Pieds écartés, pointes vers l’extérieur, haltère tenu entre les jambes.'),
+    B('front_squat', 'Squat avant barre', 'squat', 'poly', 'barre', 3, 3, ['genou', 'dos', 'poignet'], 'Barre sur l’avant des épaules, coudes hauts, buste droit.'),
+    B('hack_squat', 'Hack squat machine', 'squat', 'poly', 'machine', 1, 1, ['genou'], 'Dos plaqué au dossier, descends jusqu’à 90° ou plus si confortable.'),
+    B('squat_saute', 'Squat sauté', 'squat', 'poly', 'aucun', 2, 2, ['genou'], 'Descends, saute, réceptionne en douceur genoux souples.', { impact: true }),
+    B('squat_pause', 'Squat avec pause', 'squat', 'poly', 'aucun', 1, 1, ['genou'], 'Deux secondes immobile en bas, puis remonte.'),
+    B('ext_jambes', 'Extension des jambes machine', 'squat', 'iso', 'machine', 1, 1, ['genou'], 'Monte en 1 s, redescends en 3 s.'),
+    // Charnière de hanche
+    B('souleve_terre', 'Soulevé de terre', 'hinge', 'poly', 'barre', 2, 3, ['dos'], 'Barre contre les tibias, dos plat, pousse le sol avec les jambes.'),
+    B('sdt_sumo', 'Soulevé de terre sumo', 'hinge', 'poly', 'barre', 3, 3, ['dos', 'genou'], 'Pieds larges, mains entre les jambes, hanches basses.'),
+    B('swing_haltere', 'Swing haltère', 'hinge', 'poly', 'halteres', 2, 2, ['dos'], 'Le mouvement vient des hanches, les bras restent souples.'),
+    B('hyperextension', 'Extension lombaire au banc', 'hinge', 'iso', 'machine', 1, 1, ['dos'], 'Descends le buste, remonte jusqu’à l’alignement, pas au-delà.'),
+    B('pont_haltere', 'Pont fessier lesté', 'hinge', 'poly', 'halteres', 1, 1, [], 'Haltère sur les hanches, serre les fessiers en haut.'),
+    B('good_morning_barre', 'Good morning barre', 'hinge', 'poly', 'barre', 3, 2, ['dos'], 'Genoux légèrement fléchis, hanches vers l’arrière, dos plat.'),
+    // Fentes
+    B('fente_avant', 'Fentes avant', 'lunge', 'poly', 'aucun', 1, 1, ['genou'], 'Grand pas devant, genou arrière vers le sol, buste droit.'),
+    B('fente_laterale', 'Fentes latérales', 'lunge', 'poly', 'aucun', 1, 1, ['genou'], 'Grand pas sur le côté, fesses vers l’arrière, l’autre jambe tendue.'),
+    B('bulgare_halteres', 'Squat bulgare haltères', 'lunge', 'poly', 'halteres', 2, 2, ['genou'], 'Pied arrière sur le banc, haltères le long du corps.', { requiert: ['banc'] }),
+    B('fente_sautee', 'Fentes sautées', 'lunge', 'poly', 'aucun', 3, 2, ['genou'], 'Change de jambe en l’air, réception douce.', { impact: true }),
+    B('step_up_halteres', 'Montées sur banc haltères', 'lunge', 'poly', 'halteres', 1, 1, ['genou'], 'Pousse avec la jambe du haut, sans élan.', { requiert: ['banc'] }),
+    B('fente_barre', 'Fentes arrière barre', 'lunge', 'poly', 'barre', 2, 2, ['genou'], 'Barre sur le haut du dos, pas en arrière contrôlé.'),
+    // Poussée horizontale
+    B('pompes_genoux', 'Pompes sur les genoux', 'push_h', 'poly', 'aucun', 1, 1, ['poignet'], 'Genoux au sol, corps aligné des genoux à la tête.'),
+    B('pompes_serrees', 'Pompes mains serrées', 'push_h', 'poly', 'aucun', 2, 1, ['poignet', 'epaule'], 'Mains sous les épaules, coudes le long du corps.'),
+    B('pompes_larges', 'Pompes mains larges', 'push_h', 'poly', 'aucun', 1, 1, ['poignet', 'epaule'], 'Mains plus larges que les épaules, poitrine vers le sol.'),
+    B('dc_elastique', 'Développé élastique', 'push_h', 'poly', 'elastique', 1, 1, ['epaule'], 'Élastique dans le dos, pousse devant toi.'),
+    B('pompes_claquees', 'Pompes explosives', 'push_h', 'poly', 'aucun', 3, 2, ['poignet', 'epaule'], 'Pousse fort pour décoller les mains, réception bras souples.', { impact: true }),
+    B('dips', 'Dips aux barres parallèles', 'push_h', 'poly', 'traction', 2, 2, ['epaule'], 'Buste un peu penché, descends jusqu’à 90° aux coudes.'),
+    // Poussée inclinée
+    B('di_barre', 'Développé incliné barre', 'push_inc', 'poly', 'barre', 2, 3, ['epaule'], 'Banc à 30°, barre vers le haut de la poitrine.', { requiert: ['banc'] }),
+    B('di_machine', 'Développé incliné machine', 'push_inc', 'poly', 'machine', 1, 1, ['epaule'], 'Poignées au niveau du haut de la poitrine.'),
+    B('pec_deck', 'Butterfly machine', 'push_inc', 'iso', 'machine', 1, 1, ['epaule'], 'Coudes légèrement fléchis, ramène les bras devant toi.'),
+    B('ecarte_halteres', 'Écarté haltères', 'push_inc', 'iso', 'halteres', 2, 2, ['epaule'], 'Bras en arc de cercle, ne descends pas sous la ligne des épaules.', { requiert: ['banc'] }),
+    // Poussée verticale
+    B('dm_barre', 'Développé militaire barre', 'push_v', 'poly', 'barre', 2, 3, ['epaule', 'dos'], 'Fessiers serrés, barre qui passe devant le visage.'),
+    B('arnold', 'Développé Arnold', 'push_v', 'poly', 'halteres', 2, 2, ['epaule'], 'Paumes vers toi en bas, tourne-les en poussant.'),
+    B('pompes_piquees_banc', 'Pompes piquées pieds sur banc', 'push_v', 'poly', 'aucun', 3, 2, ['epaule', 'poignet'], 'Hanches hautes au-dessus des épaules, tête vers le sol.', { requiert: ['banc'] }),
+    // Tirage horizontal
+    B('rowing_penche', 'Rowing haltères buste penché', 'pull_h', 'poly', 'halteres', 1, 2, ['dos'], 'Dos plat, tire les coudes vers les hanches.'),
+    B('rowing_machine', 'Rowing machine', 'pull_h', 'poly', 'machine', 1, 1, [], 'Poitrine contre l’appui, serre les omoplates.'),
+    B('face_pull', 'Face pull à la poulie', 'pull_h', 'iso', 'poulie', 1, 1, ['epaule'], 'Corde vers le visage, coudes hauts.'),
+    B('rowing_serviette', 'Rowing à la porte avec serviette', 'pull_h', 'poly', 'aucun', 1, 1, [], 'Serviette autour de la poignée, penche-toi en arrière et tire.'),
+    B('rowing_t', 'Rowing T-bar', 'pull_h', 'poly', 'barre', 2, 2, ['dos'], 'Buste à 45°, tire vers le ventre.'),
+    // Tirage vertical
+    B('tractions_supination', 'Tractions paumes vers toi', 'pull_v', 'poly', 'traction', 2, 2, ['epaule'], 'Prise serrée, menton au-dessus de la barre.'),
+    B('tractions_larges', 'Tractions prise large', 'pull_v', 'poly', 'traction', 3, 2, ['epaule'], 'Mains larges, poitrine vers la barre.'),
+    B('tirage_serre', 'Tirage vertical prise serrée', 'pull_v', 'poly', 'poulie', 1, 1, [], 'Poignée en V vers le haut de la poitrine.'),
+    B('pullover_poulie', 'Pull-over à la poulie', 'pull_v', 'iso', 'poulie', 1, 1, ['epaule'], 'Bras presque tendus, ramène la barre vers les cuisses.'),
+    // Ischios
+    B('nordic', 'Nordic curl', 'ischios', 'iso', 'aucun', 3, 2, ['genou'], 'Pieds bloqués, descends le buste le plus lentement possible.'),
+    B('leg_curl_assis', 'Leg curl assis', 'ischios', 'iso', 'machine', 1, 1, [], 'Ramène les talons sous le siège, retour lent.'),
+    B('pont_banc', 'Pont fessier pieds sur banc', 'ischios', 'iso', 'banc', 1, 1, [], 'Talons sur le banc, pousse les hanches vers le haut.'),
+    B('rdl_unilat', 'Soulevé de terre une jambe', 'ischios', 'poly', 'halteres', 2, 2, ['dos'], 'Jambe arrière dans l’axe du buste, hanches à niveau.'),
+    // Épaules
+    B('oiseau', 'Oiseau haltères', 'epaules_lat', 'iso', 'halteres', 1, 1, ['epaule'], 'Buste penché, bras écartés sur les côtés, coudes souples.'),
+    B('elev_lat_poulie', 'Élévation latérale poulie', 'epaules_lat', 'iso', 'poulie', 1, 1, ['epaule'], 'Un bras à la fois, monte jusqu’à l’horizontale.'),
+    B('elev_front', 'Élévations frontales', 'epaules_lat', 'iso', 'halteres', 1, 1, ['epaule'], 'Bras devant, jusqu’à hauteur des yeux.'),
+    B('shrug', 'Haussements d’épaules', 'epaules_lat', 'iso', 'halteres', 1, 1, [], 'Monte les épaules vers les oreilles, pause, redescends.'),
+    // Biceps
+    B('curl_barre', 'Curl barre', 'bras_flex', 'iso', 'barre', 1, 1, ['poignet'], 'Coudes fixes le long du corps.'),
+    B('curl_marteau', 'Curl marteau', 'bras_flex', 'iso', 'halteres', 1, 1, [], 'Pouces vers le haut, coudes fixes.'),
+    B('curl_poulie', 'Curl à la poulie', 'bras_flex', 'iso', 'poulie', 1, 1, [], 'Tension continue, retour lent.'),
+    B('curl_concentre', 'Curl concentré', 'bras_flex', 'iso', 'halteres', 1, 1, [], 'Coude contre la cuisse, monte sans bouger l’épaule.'),
+    B('curl_incline', 'Curl incliné', 'bras_flex', 'iso', 'halteres', 2, 1, ['epaule'], 'Allongé sur banc incliné, bras qui pendent derrière.', { requiert: ['banc'] }),
+    // Triceps
+    B('barre_front', 'Barre au front', 'bras_ext', 'iso', 'barre', 2, 2, [], 'Coudes vers le plafond, la barre descend vers le front.', { requiert: ['banc'] }),
+    B('kickback', 'Kickback haltère', 'bras_ext', 'iso', 'halteres', 1, 1, [], 'Buste penché, coude haut, tends le bras vers l’arrière.'),
+    B('ext_corde', 'Extension corde à la poulie', 'bras_ext', 'iso', 'poulie', 1, 1, [], 'Écarte la corde en bas du mouvement.'),
+    B('pompes_diamant', 'Pompes diamant', 'bras_ext', 'poly', 'aucun', 2, 1, ['poignet'], 'Mains en losange sous la poitrine.'),
+    // Mollets
+    B('mollets_halteres', 'Mollets debout haltères', 'mollets', 'iso', 'halteres', 1, 1, [], 'Monte sur la pointe, pause d’une seconde.'),
+    B('mollets_assis', 'Mollets assis', 'mollets', 'iso', 'machine', 1, 1, [], 'Genoux à 90°, amplitude complète.'),
+    B('mollets_unilat', 'Mollets une jambe', 'mollets', 'iso', 'aucun', 2, 1, [], 'Une jambe à la fois, appui léger au mur.'),
+    // Gainage et abdos
+    B('crunch', 'Crunch', 'core', 'core', 'aucun', 1, 1, [], 'Enroule le haut du dos, le bas reste au sol.'),
+    B('releve_jambes', 'Relevés de jambes suspendu', 'core', 'core', 'traction', 2, 2, [], 'Sans balancer, monte les genoux puis les pieds.'),
+    B('russian_twist', 'Rotation du buste assis', 'core', 'core', 'aucun', 1, 1, ['dos'], 'Pieds au sol si besoin, tourne les épaules d’un côté à l’autre.'),
+    B('mountain_climbers', 'Mountain climbers', 'core', 'core', 'aucun', 1, 1, ['poignet'], 'En planche, ramène les genoux vers la poitrine en alternant.'),
+    B('hollow', 'Position creuse', 'core', 'core', 'aucun', 2, 1, [], 'Bas du dos plaqué, bras et jambes tendus au-dessus du sol.', { reps: 'temps' }),
+    B('planche_commando', 'Planche commando', 'core', 'core', 'aucun', 2, 1, ['poignet'], 'Passe des coudes aux mains sans faire tourner les hanches.'),
+    B('pallof', 'Pallof press', 'core', 'core', 'elastique', 1, 1, [], 'Élastique sur le côté, tends les bras sans laisser tourner le buste.'),
+    // Cardio
+    B('course', 'Course à pied', 'cardio', 'cardio', 'aucun', 1, 1, ['genou'], 'Allure où tu peux encore parler par phrases courtes.', { impact: true }),
+    B('jumping_jacks', 'Jumping jacks', 'cardio', 'cardio', 'aucun', 1, 1, ['genou'], 'Saute en écartant bras et jambes, rythme régulier.', { impact: true }),
+    B('elliptique', 'Vélo elliptique', 'cardio', 'cardio', 'machine', 1, 1, [], 'Intensité modérée, dos droit.'),
+    B('burpees', 'Burpees par blocs', 'cardio', 'cardio', 'aucun', 2, 2, ['genou', 'poignet'], '20 s d’effort, 40 s de repos.', { impact: true }),
+    B('escaliers', 'Montée d’escaliers', 'cardio', 'cardio', 'aucun', 1, 1, ['genou'], 'Marche d’un bon pas, une marche à la fois.')
   ];
   const PAR_ID = {}; LIB.forEach(e => { PAR_ID[e.id] = e; });
 
@@ -107,7 +195,7 @@
     B2: ['Bas du corps B', 'Ischios et fessiers', ['hinge', 'squat', 'lunge', 'ischios', 'mollets', 'core']],
     PU: ['Poussée', 'Pectoraux, épaules, triceps', ['push_h', 'push_v', 'push_inc', 'epaules_lat', 'bras_ext', 'core']],
     PL: ['Tirage', 'Dos, biceps, ischios', ['pull_v', 'pull_h', 'hinge', 'bras_flex', 'ischios', 'core']],
-    JA: ['Jambes', 'Quadriceps, fessiers, mollets', ['squat', 'lunge', 'ischios', 'mollets', 'core', 'hinge']]
+    JA: ['Jambes', 'Quadriceps, fessiers, mollets', ['squat', 'lunge', 'ischios', 'mollets', 'core']] // pas de charnière : déjà la veille (Tirage)
   };
   const SPLITS = { 1: ['FA'], 2: ['FA', 'FB'], 3: ['FA', 'FB', 'FC'], 4: ['H1', 'B1', 'H2', 'B2'], 5: ['PU', 'PL', 'JA', 'H1', 'B1'], 6: ['PU', 'PL', 'JA', 'PU', 'PL', 'JA'] };
   const JOURS_SEMAINE = { 1: [3], 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 5, 6], 6: [1, 2, 3, 4, 5, 6], 7: [0, 1, 2, 3, 4, 5, 6] };
@@ -123,6 +211,11 @@
   // Préférence de matériel quand le choix existe : charge progressive plus facile à doser
   const RANG_MAT = { barre: 4, machine: 3, halteres: 3, poulie: 3, traction: 3, banc: 2, aucun: 1, elastique: 0 };
 
+  // Familles : deux variantes du même mouvement ne vont pas dans la même séance (ex. pont fessier + pont une jambe),
+  // et le soulevé de terre (toutes variantes) revient au plus 2 fois par semaine.
+  const famille = e => /pont fessier|hip thrust/i.test(e.nom) ? 'pont' : /soulev|good morning/i.test(e.nom) ? 'sdt' : /^tractions/i.test(e.nom) ? 'tractions' : /^rowing/i.test(e.nom) ? 'rowing'
+    : /^squat(?! bulgare)/i.test(e.nom) ? 'squat' : /^fente/i.test(e.nom) ? 'fente' : /^curl/i.test(e.nom) ? 'curl' : /^mollets/i.test(e.nom) ? 'mollets' : e.id;
+  const ORDRE_TYPE = { poly: 0, iso: 1, core: 2, cardio: 3 };
   function materielDispo(p) {
     if (p.lieu === 'salle') return { liste: ['aucun', 'halteres', 'barre', 'machine', 'poulie', 'traction', 'elastique', 'banc'], hypothese: false };
     const m = Array.isArray(p.materielSport) ? p.materielSport.filter(x => x !== 'aucun') : null;
@@ -193,24 +286,25 @@
     // 4. Séances
     const split = SPLITS[muscu];
     d('decoupage', split.map(k => TEMPLATES[k][0]).join(' / '), muscu <= 3 ? muscu + ' séance(s) : corps complet, chaque muscle travaillé ' + muscu + ' fois par semaine.' : muscu === 4 ? '4 séances : haut / bas du corps, chaque muscle 2 fois par semaine.' : muscu + ' séances : poussée / tirage / jambes.', ['jours', 'niveau']);
-    const compatibles = pattern => LIB.filter(e => e.pattern === pattern && mat.liste.indexOf(e.mat) >= 0 && (e.requiert || []).every(r => mat.liste.indexOf(r) >= 0) && e.niv <= niv
+    const compatibles = pattern => LIB.filter(e => e.pattern === pattern && mat.liste.indexOf(e.mat) >= 0 && (e.requiert || []).every(r => mat.liste.indexOf(r) >= 0) && e.niv <= niv && !(e.regression && niv >= 2)
       && !(zones === null && e.impact) && !(zones && e.zones.some(z => zones.indexOf(z) >= 0)) && !(mineur && e.mineur === false))
       .sort((a, b) => (niv === 1 ? a.tech - b.tech : 0) || (RANG_MAT[b.mat] - RANG_MAT[a.mat]) || LIB.indexOf(a) - LIB.indexOf(b));
     const replis = {};
-    const vus = {}; const volume = {}; const sansExo = [];
+    const vus = {}; const volume = {}; const sansExo = []; const semaine = {}; const famSemaine = {}; // exercices déjà prévus cette semaine
     const dureeSerie = k => 40 + P[k][2];
     const seances = split.map((key, i) => {
       const [nom, objectif, patterns] = TEMPLATES[key];
-      const ex = []; let total = echauffement * 60, seriesTot = 0; const utilises = {};
+      const ex = []; let total = echauffement * 60, seriesTot = 0; const utilises = {}, famSeance = {};
+      const libre = e => !utilises[e.id] && !famSeance[famille(e)] && !(famille(e) === 'sdt' && (famSemaine.sdt || 0) >= 2);
       for (const pat of patterns) {
-        let c = compatibles(pat).filter(e => !utilises[e.id]);
-        if (!c.length && REPLI[pat]) { c = compatibles(REPLI[pat]).filter(e => !utilises[e.id]); if (c.length) replis[pat] = REPLI[pat]; }
+        let c = compatibles(pat).filter(libre);
+        if (!c.length && REPLI[pat]) { c = compatibles(REPLI[pat]).filter(libre); if (c.length) replis[pat] = REPLI[pat]; }
         if (!c.length) { if (sansExo.indexOf(pat) < 0) sansExo.push(pat); continue; }
-        if (p.lieu === 'salle') { const charges = c.filter(e => e.mat !== 'aucun' && e.mat !== 'elastique'); if (charges.length) c = charges; }
+        if (p.lieu === 'salle' && pat !== 'core') { const charges = c.filter(e => e.mat !== 'aucun' && e.mat !== 'elastique'); if (charges.length) c = charges; }
         // Variété d'une séance à l'autre, mais seulement parmi les 2 meilleurs choix
-        const top = c.slice(0, 2);
+        const top = c.slice(0, 3).filter(x => pat === 'core' || RANG_MAT[x.mat] >= Math.min(RANG_MAT[c[0].mat], Math.max(2, RANG_MAT[c[0].mat] - 1))), frais = top.filter(x => !semaine[x.id]); // varier sans perdre de matériel
         const n = vus[pat] || 0; vus[pat] = n + 1;
-        const e = top[n % top.length], alt = c.find(x => x !== e) || null;
+        const e = frais.length ? frais[0] : top[n % top.length], alt = c.find(x => x !== e) || null;
         const k = e.type === 'cardio' ? 'core' : e.type;
         let s = P[k][0];
         if (pr === 'force' && ex.length >= 2 && k === 'poly') s = 3;
@@ -218,10 +312,12 @@
         if (total + du > minutes * 60) { if (ex.length < 2) { s = Math.max(2, s - 1); du = s * dureeSerie(k) + 60; } else break; }
         if (total + du > minutes * 60 && ex.length >= 2) break;
         if (seriesTot + s > MAX_SERIES_SEANCE[niv]) break;
-        total += du; seriesTot += s; utilises[e.id] = 1;
+        total += du; seriesTot += s; utilises[e.id] = 1; semaine[e.id] = 1; famSeance[famille(e)] = 1; famSemaine[famille(e)] = (famSemaine[famille(e)] || 0) + 1;
         const m = MUSCLES[pat]; volume[m] = (volume[m] || 0) + s;
         ex.push({ id: e.id, nom: e.nom, alternative: alt ? alt.nom : null, alternativeId: alt ? alt.id : null, series: s, reps: e.reps === 'temps' ? '30-45 s' : P[k][1], repos: P[k][2], type: k, consigne: e.consigne, pattern: pat });
       }
+      // ordre logique : gros mouvements d'abord, puis isolation, gainage à la fin
+      ex.sort((a, b) => ORDRE_TYPE[a.type] - ORDRE_TYPE[b.type]);
       let finisher = null;
       if (pr === 'forme' && minutes * 60 - total >= 8 * 60) { const cc = compatibles('cardio')[0]; if (cc) { finisher = { id: cc.id, nom: cc.nom + ' (finisher)', alternative: null, series: 1, reps: '8 min', repos: 0, type: 'cardio', consigne: cc.consigne, pattern: 'cardio' }; ex.push(finisher); total += 8 * 60; } }
       return { cle: key + (split.indexOf(key) < i ? '2' : ''), modele: key, nom, objectif, duree: Math.round(total / 60), niveau: p.niveau, echauffement: echauffement + ' min : 3 min de cardio léger, mobilité, puis 2 séries légères du premier exercice', exercices: ex, series: seriesTot };

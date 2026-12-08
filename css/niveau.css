@@ -1,0 +1,65 @@
+/* Cap — test de niveau avec l'humain 3D (niveau.js) */
+.nv { position: fixed; inset: 0; z-index: 74; display: flex; flex-direction: column; background: #000; color: #f5f5f7; color-scheme: dark;
+  font-family: "Inter Cap", Inter, -apple-system, "Helvetica Neue", Arial, sans-serif; animation: nv-in .42s cubic-bezier(.22,1,.36,1) both; overflow: hidden; }
+.nv.sort { animation: nv-out .34s cubic-bezier(.4,0,1,1) both; }
+@keyframes nv-in { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes nv-out { to { opacity: 0; transform: translateY(24px); } }
+.nv button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.nv-haut { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 6px; }
+.nv-rond { width: 40px; height: 40px; flex: none; border: 0; border-radius: 50%; background: #1c1c1e; display: grid; place-items: center; }
+.nv-rond svg { width: 20px; height: 20px; }
+.nv-prog { flex: 1; display: flex; gap: 5px; max-width: 220px; }
+.nv-prog i { flex: 1; height: 4px; border-radius: 2px; background: rgba(118,118,128,.3); transition: background .35s; }
+.nv-prog i.on { background: #fff; }
+.nv-corps { flex: 1; display: flex; flex-direction: column; padding: 18px 22px 0; min-height: 0; overflow-y: auto; max-width: 520px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.nv-q { margin: 0; font-size: 25px; font-weight: 600; letter-spacing: -.025em; line-height: 1.18; min-height: 2.36em; }
+.nv-q.entre { animation: nv-monte .6s cubic-bezier(.22,1,.36,1) both; }
+@keyframes nv-monte { from { opacity: 0; filter: blur(8px); } to { opacity: 1; filter: blur(0); } }
+.nv-scene { position: relative; flex: 1; min-height: 200px; max-height: 340px; overflow: hidden; display: grid; place-items: center; }
+/* pas de halo sous l’humain : l’ombre au sol est dessinée en 3D */
+.nv-humain { grid-area: 1 / 1; width: min(78vw, 310px, 36vh); aspect-ratio: 1; display: block; }
+.nv-humain.entre { animation: nv-humain-in .75s cubic-bezier(.22,1,.36,1) both; }
+.nv-humain.part { animation: nv-humain-out .5s cubic-bezier(.55,0,.75,.2) both; }
+@keyframes nv-humain-in { from { opacity: 0; transform: scale(.82); filter: blur(14px); } 45% { opacity: .55; } to { opacity: 1; transform: none; filter: blur(0); } }
+@keyframes nv-humain-out { to { opacity: 0; transform: scale(.55); filter: blur(16px); } }
+/* transition entre deux exercices (comme la vidéo) : la personne se floute et se résorbe en un point de lumière,
+   qui s'éteint pendant que la suivante apparaît du flou */
+.nv-orbe { grid-area: 1 / 1; place-self: center; width: 90px; height: 90px; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, #fff 0 2.5px, rgba(255,255,255,.85) 4px, rgba(214,222,255,.32) 13px, rgba(160,175,255,.1) 26px, rgba(0,0,0,0) 45px); }
+.nv-orbe.on { animation: nv-orbe 1.15s cubic-bezier(.4,0,.2,1) both; }
+@keyframes nv-orbe { 0% { opacity: 0; transform: scale(.3); } 30% { opacity: 1; transform: scale(1); } 62% { opacity: 1; transform: scale(.92); } 100% { opacity: 0; transform: scale(.4); } }
+.nv-n .ch { display: inline-block; }
+.nv-val { display: flex; align-items: baseline; justify-content: center; gap: 6px; margin-top: 4px; }
+.nv-n { font-family: var(--f-titre, -apple-system, system-ui); font-size: 50px; font-weight: 700; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.nv-u { font-size: 16px; font-weight: 600; color: rgba(235,235,245,.5); }
+.nv-zr { padding: 12px 0 6px; }
+.nv-regle { display: block; width: 100%; height: 52px; touch-action: none; cursor: grab; outline: none; border-radius: 10px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(90deg, transparent, #000 18%, #000 82%, transparent); }
+.nv-regle:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,.4); }
+.nv-bas { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 22px calc(14px + env(safe-area-inset-bottom, 0px)); max-width: 520px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+.nv-go { width: 100%; height: 54px; border: 0; border-radius: 27px; background: linear-gradient(#3a3b40, #2a2b2f); color: #fff; font-size: 17px !important; font-weight: 600 !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 8px 24px rgba(0,0,0,.4); transition: transform .15s; }
+.nv-go:active { transform: scale(.98); }
+.nv-go.blanc { background: #fff; color: #000; box-shadow: none; }
+.nv-passe { border: 0; background: none; padding: 10px; font-size: 14px !important; color: rgba(235,235,245,.45) !important; }
+/* résultat */
+.nv-res { display: flex; flex-direction: column; padding-bottom: 8px; animation: nv-monte .5s cubic-bezier(.22,1,.36,1) both; }
+.nv-k { margin: 6px 0 0; font-size: 12px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: rgba(235,235,245,.5); }
+.nv-glob { margin: 6px 0 0; font-size: 40px; font-weight: 700; letter-spacing: -.035em; line-height: 1.05; }
+.nv-ex { margin: 10px 0 0; font-size: 14px; line-height: 1.45; color: rgba(235,235,245,.6); }
+.nv-liste { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.nv-l { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 18px; background: #1c1c1e; }
+.nv-l.vide { opacity: .5; }
+.nv-mini { width: 48px; height: 48px; flex: none; border-radius: 12px; background: #0b0b0d; }
+.nv-lt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.nv-lt b { font-size: 15px; font-weight: 600; }
+.nv-lt small { font-size: 13px; color: rgba(235,235,245,.55); }
+.nv-pr { flex: none; max-width: 42%; text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+/* carte d'entrée dans Corps › Programme, et humain dans la séance guidée */
+.nv-carte { display: flex; align-items: center; gap: 14px; width: 100%; border: 0; border-radius: 22px; padding: 12px 16px 12px 10px; background: #1c1c1e; color: inherit; text-align: left; cursor: pointer; font: inherit; }
+.nv-carte .nv-humain { width: 76px; flex: none; border-radius: 16px; background: #0b0b0d; }
+.nv-carte-t { flex: 1; display: flex; flex-direction: column; gap: 3px; }
+.nv-carte-t b { font-size: 16px; font-weight: 600; } .nv-carte-t small { font-size: 13px; color: rgba(235,235,245,.55); }
+.sg-humain { display: grid; place-items: center; margin: 4px auto 0; }
+.sg-humain .nv-humain { width: min(56vw, 220px); }
+.sg-test { margin: 2px 0 0; text-align: center; font-size: 14px; color: rgba(235,235,245,.6); }

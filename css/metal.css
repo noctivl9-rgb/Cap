@@ -1,0 +1,61 @@
+/* Cap — police et effets du modèle « Pro » (useprocess.xyz) :
+   gros titres très gras et serrés, en chrome (haut blanc, bande sombre au milieu, bas clair) avec un reflet qui passe ;
+   boutons en verre sombre cerclés de métal, avec un éclat chaud qui glisse sur le bord. --mx vient de metal.js. */
+:root { --mx: .5; }
+
+/* ---- Police : SF Pro Display sur iPhone, Inter ailleurs ; titres gras et serrés comme « Pro » */
+:root { --f-titre: -apple-system-headline, -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter Cap", "Helvetica Neue", Arial, sans-serif; }
+h1, .lt h1, .nb-tete h1, .fx .fx-titre, .nb-gros, .hero b { font-family: var(--f-titre); }
+h1, .lt h1, .nb-tete h1 { font-weight: 800 !important; letter-spacing: -.035em !important; }
+.fx .fx-titre { font-weight: 700 !important; letter-spacing: -.03em !important; }
+.nb-gros, .fx .hero b { font-weight: 800 !important; letter-spacing: -.045em !important; }
+.btn, .fx-btn, .fx-chip, .choice .ct { letter-spacing: -.01em; }
+
+/* ---- Texte chrome */
+.lt h1, .nb-tete h1, .fx-accueil .fx-titre .fx-m, .fx-rv .fx-titre, .fx-fin .fx-titre, .nb-gros, .fx .hero b,
+.fx .fx-titre > span:not(.fx-pre) .fx-m {
+  color: #e9e9ee;
+  background-image:
+    linear-gradient(105deg, rgba(255,255,255,0) 38%, rgba(255,255,255,.95) 50%, rgba(255,255,255,0) 62%),
+    linear-gradient(180deg, #ffffff 0%, #f1f1f4 26%, #9c9ea6 50%, #6f7178 56%, #d9dadf 70%, #ffffff 86%, #c4c5cb 100%);
+  background-size: 320% 100%, 100% 100%;
+  background-position: calc(var(--mx) * 100%) 0, 0 0;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.fx .fx-pre .fx-m { -webkit-text-fill-color: currentColor; }
+
+/* ---- Boutons : verre sombre net (fin liseré clair en haut), sans halo ni éclat coloré.
+   Le bouton principal du questionnaire est blanc, texte noir, comme les boutons iOS sur fond sombre. */
+.fx .fx-btn, .btn:not(.text):not(.small), .tabbar.nav5 .nav-plus.nav-scan, .fx-rond {
+  position: relative; border: 0 !important;
+  background: linear-gradient(180deg, #3a3b40, #26272b) !important; color: #fff !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 .5px rgba(255,255,255,.1), 0 8px 22px rgba(0,0,0,.45) !important;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.fx .fx-btn::after, .fx .fx-btn::before, .fx-envoi::after, .btn::after, .nav-scan::after { display: none !important; }
+.fx-envoi:not(:disabled) { background: #ffffff !important; color: #000 !important; }
+.fx-envoi:not(:disabled) svg.i { color: #000 !important; }
+.fx .fx-btn:not(:disabled) { background: #ffffff !important; color: #000 !important; box-shadow: 0 8px 24px rgba(0,0,0,.4) !important; font-weight: 600; }
+.fx .fx-btn:not(:disabled):active { background: #e4e4e8 !important; }
+.fx .fx-btn:disabled { opacity: 1; background: #2a2b2f !important; color: rgba(255,255,255,.35) !important; box-shadow: none !important; }
+.tabbar.nav5 .nav-plus.nav-scan svg.i { color: #fff; }
+
+/* ---- Pastilles : verre sombre, la choisie en blanc nacré */
+.fx .choice[aria-checked="true"], .fx-chip:active { background: linear-gradient(180deg, #ffffff, #dcdde2) !important; color: #000; }
+
+
+/* ---- Bouton final « Commencer mon plan » : blanc franc, texte noir, petite flèche — sobre, comme les boutons iOS */
+.fx .fx-btn.fx-wow {
+  height: 56px; min-height: 56px; border-radius: 28px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  border: 0 !important; background: #ffffff !important; color: #000 !important; font: 600 17px var(--f-titre); letter-spacing: -.02em;
+  box-shadow: none !important; animation: fx-wow-entree .45s cubic-bezier(.22,1,.36,1) both;
+}
+.fx .fx-btn.fx-wow::before, .fx .fx-btn.fx-wow::after { display: none !important; }
+.fx-wow-f { display: grid; place-items: center; }
+.fx-wow-f svg { width: 18px; height: 18px; }
+.fx .fx-btn.fx-wow:not(:disabled):active { transform: scale(.97); background: #e8e8ec !important; }
+@keyframes fx-wow-entree { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .fx .fx-btn.fx-wow { animation: none; } }
+html.anim-reduites .fx .fx-btn.fx-wow { animation: none; }

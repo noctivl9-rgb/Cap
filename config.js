@@ -7,8 +7,9 @@
  *    ou « secret » (sb_secret_…), ni une clé d'API IA.
  *  - ia : true seulement quand la fonction serveur cap-ai est déployée avec sa clé secrète. */
 window.CAP_CONFIG = {
-  supabaseUrl: '',
-  supabaseAnonKey: '',
-  ia: false,
+  supabaseUrl: 'https://efygycmuwucrngqujsui.supabase.co',
+  supabaseAnonKey: 'sb_publishable_KWDXkbadqXjWlT0XIIn0yQ_RpWVpNYc',
+  ia: true,
+  iaFournisseur: 'mistral', // fournisseur de la fonction cap-ai : 'mistral' (offre gratuite), 'gemini' (Google) ou 'claude'
   inscriptionOuverte: false
 };
