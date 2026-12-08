@@ -114,6 +114,38 @@
     return [s('pas', 'Pas', 'pas', '#ff6482', 0, 'pas'), s('sommeil', 'Sommeil', 'h', '#bf5af2', 1, 'sommeil'), s('fc', 'FC repos', 'bpm', '#ff453a', 0, 'fc')].filter(x => x.pts.length);
   }
 
+  // ---------------------------------------------------------------- Écran d'accueil, relevé sur la vidéo de référence
+  // Icônes Santé ↔ Cap reliées, titre, carte d'illustration (interrupteurs qui ondulent), bouton en verre.
+  // La carte n'est qu'une illustration (aria-hidden) : Cap ne lit rien tant que tu n'as pas choisi ton export.
+  const COEUR = '<svg viewBox="0 0 24 24"><defs><linearGradient id="st3c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6b8b"/><stop offset="1" stop-color="#ff2d55"/></linearGradient></defs><path d="M12 20.5s-7.5-4.6-7.5-10.1A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.8c0 5.5-7.5 10.1-7.5 10.1z" fill="url(#st3c)"/></svg>';
+  const CHAINE = '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  function accueil(h, suite, fermer) {
+    const reduit = () => document.documentElement.classList.contains('anim-reduites') || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const COULEURS = ['#8a86b3', '#8a86b3', '#b38f72', '#7e95ad', '#8b9d99', '#9a86b3', '#7e95ad'], LARG = [129, 107, 141, 95, 123, 112, 134];
+    const inters = [];
+    const lignes = COULEURS.map((c, k) => { const t = h('i', { class: 'st3-inter on' }); inters.push(t); return h('li', null, h('i', { class: 'st3-pt', style: 'background:' + c }), h('i', { class: 'st3-barre', style: 'width:' + LARG[k] + 'px' }), t); });
+    const el = h('div', { class: 'st3' },
+      h('button', { class: 'st3-x', type: 'button', 'aria-label': 'Fermer', onclick: fermer, html: '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>' }),
+      h('div', { class: 'st3-logos', 'aria-hidden': 'true' }, h('span', { class: 'st3-app sante', html: COEUR }), h('span', { class: 'st3-chaine', html: CHAINE }), h('span', { class: 'st3-app cap', html: window.CapLogo ? window.CapLogo.mark({ size: 50, mode: 'dark' }) : 'Cap' })),
+      h('h2', { class: 'st3-t1' }, 'Analysons tes données'),
+      h('p', { class: 'st3-s' }, 'Ton sommeil, ta récupération et tes activités, réunis.'),
+      h('div', { class: 'st3-maquette', 'aria-hidden': 'true' }, h('p', { class: 'st3-mt' }, 'Santé'), h('p', { class: 'st3-tout' }, 'Tout activer'), h('i', { class: 'st3-gris' }), h('ul', { class: 'st3-groupe' }, lignes)),
+      h('button', { class: 'st3-go', type: 'button', onclick: suite }, 'Analyser mes données'));
+    // Les interrupteurs se coupent puis se rallument en vague, de haut en bas
+    let t = null;
+    const vague = () => {
+      if (!el.isConnected) return;
+      if (!reduit()) {
+        inters.forEach((x, k) => setTimeout(() => x.classList.remove('on'), k * 70));
+        inters.forEach((x, k) => setTimeout(() => x.classList.add('on'), 520 + k * 95));
+      }
+      t = setTimeout(vague, 5000);
+    };
+    t = setTimeout(vague, 2600);
+    el.arreter = () => clearTimeout(t);
+    return el;
+  }
+
   // ---------------------------------------------------------------- Écran
   function ouvrir() {
     const { h, icon, toast } = U(), deja = lire();
@@ -148,13 +180,20 @@
       } finally { bouton.disabled = false; fichier.value = ''; }
     });
     const etape = (n, txt) => h('li', null, h('b', null, String(n)), h('span', null, txt));
-    scr.append(h('header', { class: 'st2-barre' }, h('button', { class: 'st2-rond press', type: 'button', 'aria-label': 'Fermer', onclick: fermer }, icon('back')), h('span'), h('span', { style: 'width:40px' })),
+    const detail = h('div', { class: 'st2-detail' });
+    if (!deja) {
+      // Premier passage : l'écran d'accueil d'abord, le détail de l'export ensuite
+      const acc = accueil(h, () => { acc.arreter(); acc.classList.add('part'); setTimeout(() => { acc.remove(); detail.hidden = false; detail.classList.add('entre'); }, 300); }, fermer);
+      detail.hidden = true; scr.classList.add('accueil'); scr.appendChild(acc);
+    }
+    detail.append(h('header', { class: 'st2-barre' }, h('button', { class: 'st2-rond press', type: 'button', 'aria-label': 'Fermer', onclick: fermer }, icon('back')), h('span'), h('span', { style: 'width:40px' })),
       h('div', { class: 'st2-corps' },
         h('div', { class: 'st2-logos', 'aria-hidden': 'true' }, h('span', { class: 'st2-app sante', html: '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-7.5-10.1A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.8c0 5.5-7.5 10.1-7.5 10.1z" fill="#ff2d55"/></svg>' }), h('span', { class: 'st2-lien-i', html: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' }), h('span', { class: 'st2-app cap', html: window.CapLogo ? window.CapLogo.mark({ size: 34, mode: 'dark' }) : 'Cap' })),
         h('h2', { class: 'st2-t1' }, 'Importe tes données Santé'), h('p', { class: 'st2-s' }, 'Pas, sommeil, cœur au repos, énergie active et poids, lus sur ton téléphone. Rien n’est envoyé.'),
         h('ol', { class: 'st2-etapes' }, etape(1, 'Ouvre l’app Santé, touche ta photo en haut à droite.'), etape(2, 'Touche « Exporter toutes les données de santé », puis Exporter.'), etape(3, 'Choisis « Enregistrer dans Fichiers ».'), etape(4, 'Reviens ici et choisis export.zip.')),
         bouton, fichier, jauge, etat, resume,
         h('p', { class: 'st2-pied' }, 'Apple réserve la lecture directe de Santé aux applis de l’App Store : l’export est la seule voie possible pour une appli web. Refais-le quand tu veux mettre à jour.')));
+    scr.appendChild(detail);
     document.body.appendChild(scr);
     montrer(deja);
   }

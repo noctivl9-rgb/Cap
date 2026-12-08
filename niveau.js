@@ -273,6 +273,13 @@
       } }, 'Appliquer à mon programme'));
       bas.appendChild(h('button', { class: 'nv-passe', type: 'button', onclick: fermer }, r.global ? 'Plus tard' : 'Fermer'));
       scr.appendChild(bas);
+      // Palier franchi : la carte de niveau (ancien → nouveau), puis le détail ci-dessus
+      if (r.global && window.CapPalier) {
+        const num = { debutant: 1, intermediaire: 2, avance: 3 }, avant = num[(p.testNiveau && p.testNiveau.global) || p.niveau];
+        const n = r.lignes.filter(l => l.v !== null && l.v !== undefined).length;
+        window.CapPalier.ouvrir({ etiquette: 'NIVEAU', avant: avant || '–', apres: r.global, titre: 'NIVEAU', grand: NOMS[r.global], sous: 'Test de niveau',
+          texte: [n + ' exercice' + (n > 1 ? 's' : '') + ' sur ' + EXOS.length + ' pris en compte.', 'Tes charges de départ sont prêtes.'] });
+      }
     }
     question(0);
   }
