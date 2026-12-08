@@ -624,7 +624,6 @@
   // opacity), jamais un rechargement complet de l'écran.
   const FX_E = 'cubic-bezier(.22,1,.36,1)';
   const FX_ROULE = [['flame', 'Calories du jour', '#ffa36b'], ['scan', 'Scan des repas', '#8ec5ff'], ['chart', 'Courbe de poids', '#6fe0b0'], ['dumbbell', 'Séances sur mesure', '#c9b6ff'], ['drop', 'Eau', '#7cc4ff'], ['heart', 'Récupération', '#5fe39a'], ['bolt', 'Énergie', '#ffd36b']];
-  const FX_SUITE = ['Merci.', 'Noté.', 'Parfait.', 'Très bien.', 'D’accord.'];
   function fxMots(txt, i0, cls) { let i = i0 || 0; return h('span', { class: cls || null, 'aria-hidden': 'true' }, txt.split(' ').map(m => h('span', { class: 'fx-m', style: '--i:' + (i++) }, m + ' '))); }
   function fxRacine() {
     let r = $app.querySelector(':scope > .fx');
@@ -644,18 +643,62 @@
     return { el: h('div', { class: 'fx-pilule' }, inp, btn), maj };
   }
   // Liste qui défile seule en haut de l'accueil : l'élément du centre est net, les voisins s'estompent et se floutent
-  function fxRouler(roule, items) {
-    let c = 0; const n = items.length;
-    const placer = () => items.forEach((it, i) => {
-      let d = ((i - c) % n + n) % n; if (d > n / 2) d -= n; const a = Math.abs(d);
+  function fxPlacer(items, c, boucle) {
+    const n = items.length;
+    items.forEach((it, i) => {
+      let d = i - c; if (boucle) { d = (d % n + n) % n; if (d > n / 2) d -= n; } const a = Math.abs(d);
       it.style.transform = 'translateY(' + (d * 36) + 'px) scale(' + (1 - Math.min(a, 3) * 0.08).toFixed(2) + ')';
       it.style.opacity = a > 2.5 ? '0' : a < 0.5 ? '1' : String(Math.max(0, 0.4 - (a - 1) * 0.22).toFixed(2));
       it.style.filter = a < 0.5 ? 'blur(0px)' : 'blur(' + (a * 1.2).toFixed(1) + 'px)';
       it.classList.toggle('on', a < 0.5);
     });
-    placer();
+  }
+  function fxRouler(roule, items) {
+    let c = 0;
+    fxPlacer(items, c, true);
     if (reduced()) return;
-    const t = setInterval(() => { if (!roule.isConnected) { clearInterval(t); return; } c++; placer(); }, 1900);
+    const t = setInterval(() => { if (!roule.isConnected) { clearInterval(t); return; } c++; fxPlacer(items, c, true); }, 1900);
+  }
+  // Après l'accueil, la même roue continue avec les questions : celles déjà passées au-dessus (avec ta réponse),
+  // celle du moment nette au centre, les suivantes floues en dessous. Elle tourne d'un cran à chaque réponse.
+  const FX_TEINTES = FX_ROULE.map(x => x[2]);
+  const FX_NOMS = { domaines: ['compass', 'Modules'], age: ['person', 'Âge'], tempsLibre: ['clock', 'Temps libre'], sexe: ['bolt', 'Métabolisme'], taille: ['body', 'Taille'],
+    poids: ['scale', 'Poids'], tour: ['target', 'Tour de taille'], objectif: ['target', 'Objectif'], cible: ['flame', 'Poids visé'], delai: ['cal', 'Délai'],
+    activite: ['walk', 'Journée'], autreSport: ['run', 'Autre sport'], niveau: ['star', 'Niveau'], jours: ['dumbbell', 'Séances'], minutes: ['clock', 'Durée'],
+    lieu: ['home', 'Lieu'], materielSport: ['dumbbell', 'Matériel'], prioriteSport: ['bolt', 'Priorité'], contraintes: ['info', 'À savoir'], zonesDouleur: ['alert', 'Douleurs'],
+    regime: ['heart', 'Alimentation'], suivi: ['cal', 'Suivi'], faisabilite: ['chart', 'Rythme'], obstacle: ['compass', 'Freins'],
+    revenus: ['wallet', 'Revenus'], fixes: ['wallet', 'Dépenses fixes'], variables: ['wallet', 'Dépenses variables'], remboursements: ['wallet', 'Crédits'], epargne: ['wallet', 'Épargne'],
+    reve: ['star', 'Projet'], reveAnnee: ['cal', 'Échéance'], competences: ['book', 'Compétences'], heuresProjet: ['clock', 'Heures projet'], revenuVise: ['chart', 'Revenu visé'],
+    pays: ['compass', 'Pays'], capital: ['wallet', 'Capital'], materielPro: ['code', 'Matériel'], experience: ['people', 'Expérience'], aisanceVente: ['chat', 'Vente'],
+    risque: ['alert', 'Risque'], formatPref: ['home', 'Format'] };
+  function fxRoue(top, vs, ctx) {
+    const etapes = vs.filter(x => x.id !== 'bilan' && x.id !== 'plan');
+    const cle = etapes.map(x => x.id).join(',');
+    let back = top.querySelector(':scope > .fx-rond'), roue = top.querySelector(':scope > .fx-roue'), neuve = false;
+    if (!back || !roue || roue.dataset.cle !== cle) {
+      top.textContent = '';
+      back = h('button', { class: 'fx-rond', type: 'button', 'aria-label': 'Question précédente' }, icon('back'));
+      roue = h('div', { class: 'fx-roule fx-roue', 'data-cle': cle, role: 'list', 'aria-label': 'Tes réponses' }, etapes.map((x, i) => {
+        const n = FX_NOMS[x.id] || ['chev', x.q.replace(/\s*\?$/, '')];
+        return h('button', { class: 'fx-ri', type: 'button', role: 'listitem', 'data-id': x.id, style: '--c:' + FX_TEINTES[i % FX_TEINTES.length] }, icon(n[0]), h('span', { class: 'fx-nom' }, n[1]), h('span', { class: 'fx-rep' }));
+      }));
+      top.append(back, roue); neuve = true;
+    }
+    back.onclick = () => ctx.prev();
+    back.hidden = OB.idx === 0 && !!OB.only && !OB.returnTo;
+    const items = [...roue.children], c = Math.min(OB.idx, etapes.length);
+    const rep = new Map((OB.fil || []).map(x => [x.id, x.a]));
+    items.forEach((it, i) => {
+      const x = etapes[i], passee = i < c;
+      it.querySelector('.fx-rep').textContent = passee ? rep.get(x.id) || '' : '';
+      it.tabIndex = passee ? 0 : -1;
+      it.setAttribute('aria-label', passee ? 'Modifier : ' + x.q + (rep.get(x.id) ? ' (' + rep.get(x.id) + ')' : '') : x.q);
+      if (i === c) it.setAttribute('aria-current', 'step'); else it.removeAttribute('aria-current');
+    });
+    roue.onclick = e => { const it = e.target.closest('.fx-ri'); if (!it) return; const i = items.indexOf(it); if (i >= 0 && i < c) ctx.revenir(it.dataset.id); };
+    // la roue arrive en tournant d'un cran depuis la position précédente
+    if (neuve && !reduced()) { fxPlacer(items, c - OB.dir, false); void roue.offsetWidth; }
+    fxPlacer(items, c, false);
   }
   function renderWelcome() {
     scene(false);
@@ -716,37 +759,23 @@
     const avant = new Map([...hist.children].map(li => [li, li.getBoundingClientRect().top]));
     r.className = 'fx' + (s.id === 'bilan' || s.id === 'plan' ? ' fx-fin' : '');
 
-    // Haut : retour + réponses déjà données (toucher une pastille y revient)
-    top.textContent = '';
-    const back = h('button', { class: 'fx-rond', type: 'button', 'aria-label': 'Question précédente', onclick: () => ctx.prev() }, icon('back'));
-    back.hidden = OB.idx === 0 && !!OB.only && !OB.returnTo;
-    const chips = h('div', { class: 'fx-chips' }, OB.fil.filter(x => x.a).map(x => h('button', { class: 'fx-chip', type: 'button', 'data-id': x.id, 'aria-label': 'Modifier : ' + x.q, onclick: () => ctx.revenir(x.id) }, x.a)));
-    top.append(back, chips);
-    requestAnimationFrame(() => { chips.scrollLeft = chips.scrollWidth; });
-
-    // Fil : questions passées, cochées, réponse en bulle (les lignes déjà là restent en place)
-    const deja = new Map([...hist.children].map(li => [li.dataset.id, li]));
-    const garder = new Set(OB.fil.map(x => x.id));
-    deja.forEach((li, id) => { if (!garder.has(id)) li.remove(); });
+    // Haut : retour + la roue des questions (toucher une réponse passée y revient)
+    fxRoue(top, vs, ctx);
+    // les questions passées vivent maintenant dans la roue : plus de fil coché en dessous
+    hist.textContent = '';
     const nouveaux = [];
-    OB.fil.forEach(x => {
-      let li = deja.get(x.id);
-      if (li && li.dataset.a !== x.a) { li.remove(); li = null; }
-      if (!li) { li = h('li', { 'data-id': x.id, 'data-a': x.a }, h('p', null, h('span', { class: 'fx-coche' }, icon('check')), x.q), x.a ? h('span', { class: 'fx-bulle' }, x.a) : null); nouveaux.push(li); }
-      hist.appendChild(li);
-    });
 
-    // Question du moment
+    // Question du moment : une phrase d'accueil seulement à la première, à la dernière et au bilan
     const nom = OB.A.prenom;
     const suivante = vs[OB.idx + 1];
     const pre = OB.only || s.id === 'plan' ? '' : s.id === 'bilan' ? (nom ? 'C’est tout, ' + nom + '.' : 'C’est tout.')
       : OB.idx === 0 ? (nom ? 'Enchanté, ' + nom + '.' : 'Enchanté.')
       : suivante && suivante.id === 'bilan' ? 'Dernière question' + (nom ? ', ' + nom : '') + '.'
-      : FX_SUITE[OB.fil.length % FX_SUITE.length];
+      : '';
     const q = h('div', { class: 'fx-q' });
     const nbPre = pre ? pre.split(' ').length : 0, nbMots = nbPre + s.q.split(' ').length;
     const titre = h('h1', { class: 'fx-titre', 'aria-label': (pre ? pre + ' ' : '') + s.q }, pre ? fxMots(pre, 0, 'fx-pre') : null, pre ? h('br') : null, fxMots(s.q, nbPre));
-    const marque = window.CapLogo ? h('span', { class: 'fx-marque', 'aria-hidden': 'true', html: window.CapLogo.mark({ size: 30, mode: 'dark' }) }) : null;
+    const marque = null; // comme l'accueil : pas de logo au-dessus de la question
     const aide = null; // comme le modèle : pas de texte d'aide sous la question
     const delai = Math.min(760, 140 + nbMots * 42);
 
@@ -885,7 +914,6 @@
     const btn = h('button', { class: 'btn fx-btn rv-go', type: 'button', disabled: true, onclick: () => suite() }, 'Voir mon plan');
     const termine = () => { if (fini) return; fini = true; clearTimeout(timer); while (i < et.length) ligne(et[i++]); btn.disabled = false; titre.textContent = 'Ton plan est prêt.'; if (window.CapSon) window.CapSon.jouer('programme'); };
     const q = h('div', { class: 'fx-q rv', onclick: e => { if (e.target !== btn) termine(); } },
-      window.CapLogo ? h('span', { class: 'fx-marque', 'aria-hidden': 'true', html: window.CapLogo.mark({ size: 30, mode: 'dark' }) }) : null,
       titre, h('p', { class: 'fx-sous' }, 'Ce que Cap vient de calculer à partir de tes réponses.'), liste);
     const vieux = r.querySelector('.fx-q'); if (vieux) vieux.replaceWith(q); else r.querySelector('.fx-fil').appendChild(q);
     bas.textContent = ''; bas.append(btn);
