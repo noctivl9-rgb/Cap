@@ -118,10 +118,10 @@
       return r.data;
     },
     erreur(e) {
-      const m = String((e && (e.code || e.message)) || '');
+      const m = String((e && e.code) || '') + ' ' + String((e && e.message) || ''); // Supabase donne un code (ex. otp_disabled) ET un message
       if (/expired|invalid.*otp|token/i.test(m)) return 'Code incorrect ou expiré. Demande un nouveau code.';
       if (/rate|too many|security purposes/i.test(m)) return 'Trop de demandes. Attends une minute avant de redemander un code.';
-      if (/signups not allowed|not allowed|user not found/i.test(m)) return 'Cette adresse n’a pas de compte Cap. Le compte doit d’abord être créé dans Supabase.';
+      if (/otp_disabled|signups not allowed|not allowed|user not found/i.test(m)) return 'Cette adresse n’a pas de compte Cap. Utilise l’adresse ajoutée dans Supabase.';
       if (/fetch|network|lib/i.test(m)) return 'Connexion impossible. Vérifie ton réseau.';
       return 'Échec de la connexion. Réessaie.';
     }

@@ -515,21 +515,14 @@
     if (!r.ok) return h('div', { class: 'note' }, r.message);
     const out = [];
     const st = { libre: ['Sans date précise', 'neutral'], realiste: ['Délai réaliste', 'good'], ambitieux: ['Délai ambitieux', 'warn'], trop_court: ['Délai trop court', 'warn'], medical: ['Avis médical nécessaire', 'bad'], dangereux: ['Objectif dangereux', 'bad'] }[r.statut] || ['', 'neutral'];
-    out.push(h('div', null, h('span', { class: 'chip ' + st[1] }, st[0])));
     if (!r.planPossible) {
+      out.push(h('div', null, h('span', { class: 'chip ' + st[1] }, st[0])));
       out.push(h('div', { class: 'note' }, r.statut === 'dangereux'
         ? 'Passer de ' + kg(A.poids) + ' à ' + kg(A.cible) + ' représente ' + fr(r.ecartPct * 100, 0) + ' % de ton poids' + (r.imcCible < 18.5 ? ' et un IMC final de ' + fr(r.imcCible, 1) : '') + '. Ce n’est pas un objectif sûr. Cap ne calcule pas de programme pour cette cible : un médecin peut t’orienter vers une prise en charge adaptée.'
         : 'Ton poids cible donnerait un IMC de ' + fr(r.imcCible, 1) + ', sous 18,5. Un avis médical est nécessaire pour fixer une cible. Cap ne propose pas de chiffre à la place.'));
       out.push(h('div', { class: 'row-btns' }, h('button', { class: 'btn secondary small', type: 'button', onclick: () => ctx.goto('cible') }, 'Modifier mon objectif'), h('button', { class: 'btn tinted small', type: 'button', onclick: () => { A.objectif = 'maintenir'; A.cible = null; A.rythme = null; ctx.next(); } }, 'Passer en maintien')));
       return out;
     }
-    const facts = h('div', { class: 'panel flush' },
-      cellKV('Écart', (r.ecart > 0 ? '+' : '') + fr(r.ecart, 1) + ' kg'),
-      r.requis !== null ? cellKV('Rythme demandé par ton délai', fr(r.requis, 2) + ' kg/sem') : null,
-      cellKV('Rythme recommandé pour toi', fr(r.rec, 2) + ' kg/sem'),
-      cellKV('Maximum prudent', fr(r.max, 2) + ' kg/sem'));
-    out.push(facts);
-    if (r.statut === 'trop_court') out.push(h('div', { class: 'note' }, 'Le délai choisi semble trop court pour cet objectif. Tu gardes ton ambition, mais le plan suivra un rythme plus progressif. Choisis-le :'));
     const opts = [];
     const sem = rate => { const x = E.physique(Object.assign({}, A, { rythme: rate })); return x.semaines; };
     opts.push({ v: r.rec, t: 'Recommandé · ' + fr(r.rec, 2) + ' kg/sem', s: '≈ ' + sem(r.rec) + ' semaines. Le plus facile à tenir.' });
@@ -537,7 +530,6 @@
     if (r.max > r.rec + 0.01) opts.push({ v: r.max, t: 'Soutenu · ' + fr(r.max, 2) + ' kg/sem', s: '≈ ' + sem(r.max) + ' semaines. Le maximum prudent.' });
     if (!opts.some(o => Math.abs(o.v - (A.rythme || -1)) < 1e-6)) A.rythme = null;
     out.push(choices(ctx, 'rythme', opts));
-    if (r.mineur) out.push(h('p', { class: 'foot muted' }, 'Moins de 18 ans : rythme et écart calorique plafonnés pour protéger ta croissance.'));
     return out;
   }
   function cellKV(k, v) { return h('div', { class: 'cell' }, h('span', { class: 'lbl' }, k), h('span', { class: 'val num', style: 'color:var(--ink);font-weight:600' }, v)); }
@@ -900,25 +892,19 @@
     et.push({ t: 'Révéler', r: 'Ouvre ton plan pour le découvrir.' });
     return et;
   }
+  // Création du plan (écran plein, comme la vidéo de référence) : les chiffres de la médaille sont ceux que le moteur
+  // vient réellement de calculer ; « Commencer » enregistre le plan et ouvre l'accueil.
   function revelation(A, suite) {
-    const et = etapesRevelation(A);
+    if (!window.CapCreation) { suite(); return; }
+    const d = derive(A), badges = [];
+    const n = Object.keys(A).filter(k => k[0] !== '_' && has(A[k]) && A[k] !== '').length;
+    badges.push([String(n), 'réponses prises en compte']);
+    if (d.corps && d.phys && d.phys.ok) badges.push([fr(E.cibleJour(d.phys, A.objectifsPerso).kcal), 'kcal par jour']);
+    if (d.corps && d.prog && d.prog.ok && d.prog.planning && d.prog.planning.length) badges.push([d.prog.planning.length + ' séances', 'par semaine']);
+    if (d.corps && d.phys && d.phys.ok && d.phys.planPossible && d.phys.semaines) badges.push(['≈ ' + d.phys.semaines + ' sem.', 'jusqu’à ton objectif']);
     scene(false);
-    const r = fxRacine(); r.className = 'fx fx-fin fx-rv';
-    const top = r.querySelector('.fx-top'), bas = r.querySelector('.fx-bas');
-    top.textContent = '';
-    const liste = h('ol', { class: 'rv-list' });
-    let i = 0, fini = false, timer = null;
-    const ligne = e => { const li = h('li', { class: 'rv-item' + (e.alerte ? ' alerte' : '') }, h('span', { class: 'fx-coche' }, icon('check')), h('div', null, h('b', null, e.t), h('span', null, e.r))); liste.append(li); return li; };
-    const poser = () => { if (i >= et.length) { termine(); return; } ligne(et[i++]); timer = setTimeout(poser, 520); };
-    const titre = h('h1', { class: 'fx-titre', 'aria-live': 'polite' }, fxMots('Ton plan se construit.', 0));
-    const btn = h('button', { class: 'btn fx-btn rv-go', type: 'button', disabled: true, onclick: () => suite() }, 'Voir mon plan');
-    const termine = () => { if (fini) return; fini = true; clearTimeout(timer); while (i < et.length) ligne(et[i++]); btn.disabled = false; titre.textContent = 'Ton plan est prêt.'; if (window.CapSon) window.CapSon.jouer('programme'); };
-    const q = h('div', { class: 'fx-q rv', onclick: e => { if (e.target !== btn) termine(); } },
-      titre, h('p', { class: 'fx-sous' }, 'Ce que Cap vient de calculer à partir de tes réponses.'), liste);
-    const vieux = r.querySelector('.fx-q'); if (vieux) vieux.replaceWith(q); else r.querySelector('.fx-fil').appendChild(q);
-    bas.textContent = ''; bas.append(btn);
-    window.scrollTo(0, 0);
-    if (reduced()) termine(); else timer = setTimeout(poser, 700);
+    window.CapCreation.ouvrir({ titre: 'Création de ton plan', badges, etapes: ['Ton profil', 'Ton alimentation', 'Ta routine'],
+      fin: ['Tout est prêt.', 'Merci pour tes réponses.'], bouton: 'Commencer', onFin: () => finishOnboarding() });
   }
   async function finishOnboarding() {
     const A = Object.assign({}, OB.A); delete A._dom;

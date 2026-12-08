@@ -24,54 +24,6 @@
   // Création du programme en plein écran : ta personne en 3D enchaîne les mouvements de ton futur programme pendant
   // que tes réponses (les vraies données envoyées à l'IA) arrivent une à une et se fondent en elle. Aucune fausse
   // progression : la ligne lumineuse tourne tant que l'IA travaille, l'écran se termine quand la réponse est vérifiée.
-  function forge(lu, p) {
-    const { h } = U(), N = window.CapNiveau, ac = new AbortController();
-    const salle = p.lieu === 'salle';
-    const exos = salle ? ['squat_barre', 'developpe_couche', 'tractions', 'souleve_terre', 'rowing'] : ['pompes', 'squat', 'fentes', 'pont_fessier', 'curl'];
-    const titre = h('h2', { class: 'fg-titre' }, 'Ton programme', h('br'), 'prend forme');
-    const sous = h('p', { class: 'fg-sous' }, 'L’IA construit tes séances avec tes réponses.');
-    const scene = h('div', { class: 'fg-scene' }, h('div', { class: 'fg-halo', 'aria-hidden': 'true' }), h('div', { class: 'fg-anneau', 'aria-hidden': 'true' }));
-    const orbe = h('div', { class: 'nv-orbe', 'aria-hidden': 'true' }); scene.appendChild(orbe);
-    const flux = h('div', { class: 'fg-flux', role: 'status', 'aria-live': 'polite' });
-    const annuler = h('button', { class: 'fg-annuler', type: 'button' }, 'Annuler');
-    const ecran = h('div', { class: 'fg', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Création du programme' },
-      h('div', { class: 'fg-haut' }, titre, sous), scene, flux,
-      h('div', { class: 'fg-bas' }, h('div', { class: 'fg-ligne', 'aria-hidden': 'true' }, h('i')), h('p', { class: 'fg-note' }, 'L’IA travaille vraiment : 20 secondes à 2 minutes. Rien ne change avant que Cap ait vérifié sa réponse.'), annuler));
-    document.body.appendChild(ecran);
-    let hum = null, k = 0, i = 0;
-    if (N && N.humain) { hum = N.humain(exos[0]); hum.el.classList.add('fg-humain', 'entre'); scene.insertBefore(hum.el, orbe); }
-    const anneau = scene.querySelector('.fg-anneau');
-    const pulse = () => { anneau.classList.remove('pulse'); void anneau.offsetWidth; anneau.classList.add('pulse'); };
-    // une réponse apparaît, puis se fond dans la personne ; on reparcourt la liste tant que l'IA travaille
-    const items = (lu || []).filter(x => x && x[1]);
-    const suivante = () => {
-      if (ac.signal.aborted || !ecran.isConnected || !items.length) return;
-      const x = items[i++ % items.length];
-      const pil = h('div', { class: 'fg-pil' }, h('span', null, x[0]), h('b', null, x[1]));
-      flux.textContent = ''; flux.appendChild(pil);
-      setTimeout(() => { if (pil.isConnected) { pil.classList.add('absorbe'); setTimeout(pulse, 420); } }, 1250);
-    };
-    suivante(); const tPil = setInterval(suivante, 1900);
-    // la personne enchaîne les mouvements du programme, avec la transition en point de lumière
-    const tExo = setInterval(() => {
-      if (!hum || !hum.el.isConnected) return;
-      k = (k + 1) % exos.length; const hh = hum;
-      hh.el.classList.remove('entre'); hh.el.classList.add('part');
-      orbe.classList.remove('on'); void orbe.offsetWidth; orbe.classList.add('on');
-      setTimeout(() => { if (!hh.el.isConnected) return; hh.changer(exos[k]); hh.el.classList.remove('part'); void hh.el.offsetWidth; hh.el.classList.add('entre'); }, 620);
-    }, 4200);
-    const nettoyer = () => { clearInterval(tPil); clearInterval(tExo); if (hum) hum.arreter(); };
-    const close = () => { nettoyer(); ecran.classList.add('sort'); setTimeout(() => ecran.remove(), 420); };
-    annuler.addEventListener('click', () => { ac.abort(); close(); });
-    // réponse vérifiée : la lumière remplit l'écran un instant, puis le résultat s'affiche
-    const termine = () => new Promise(ok => {
-      clearInterval(tPil); clearInterval(tExo); flux.textContent = '';
-      titre.textContent = ''; titre.append('Ton programme', h('br'), 'est prêt'); titre.classList.remove('neuf'); void titre.offsetWidth; titre.classList.add('neuf');
-      sous.textContent = 'Vérifié par Cap.'; ecran.classList.add('pret'); pulse();
-      setTimeout(() => { close(); ok(); }, 1500);
-    });
-    return { close, termine, signal: ac.signal };
-  }
   const OBJ = { perdre: 'Perdre du gras', maintenir: 'Maintenir', prendre: 'Prendre du muscle' };
   const NIVX = { debutant: 'Débutant', intermediaire: 'Intermédiaire', avance: 'Avancé' };
   const MATX = { halteres: 'haltères', elastique: 'élastique', barre: 'barre', traction: 'barre de traction', banc: 'banc', machine: 'machine', poulie: 'poulie' };
@@ -95,22 +47,31 @@
     const { put, toast, S, dayId } = U(), p = d.p;
     const doc = d.progIA ? d.progIA.doc : null;
     const ctx = { prog: d.progRegles, energie: d.energie, physique: d.phys, tendance: window.CapEngine.tendance(S.pesees), seances: S.seances, precedent: doc ? doc.brut : null, changements: d.progIA ? d.progIA.changements : [], registre: Mx() ? Mx().REGISTRE : [] };
-    const w = forge(luProgramme(p, d), p);
-    const r = await IA().programme(p, ctx, { signal: w.signal });
-    if (w.signal.aborted) return;
-    if (!r.ok) { w.close(); echec(r, 'Ton programme actuel reste affiché.'); return; }
-    // Information décisive manquante : l'IA pose ses questions AVANT de créer quoi que ce soit
-    if (r.attente) { w.close(); avantDeCreer(r, 'Avant de créer ton programme'); return; }
-    const id = 'ia' + Date.now().toString(36);
-    const base = { date: new Date().toISOString(), origine: 'ia', modele: r.modele, transport: r.transport, entrees: K().entrees(p, K().CHAMPS_PROGRAMME.concat(['complements'])), brut: r.brut, corrections: r.corrections || [], essais: r.essais, questions: r.questions || [], adaptationDe: doc ? doc.id : null };
-    try {
+    // Écran de création : la dernière barre attend la vraie réponse de l'IA, vérifiée puis enregistrée
+    const ac = new AbortController(); let r = null, enregistre = false;
+    const travail = (async () => {
+      r = await IA().programme(p, ctx, { signal: ac.signal });
+      if (ac.signal.aborted || !r.ok || r.attente) return;
+      const id = 'ia' + Date.now().toString(36);
+      const base = { date: new Date().toISOString(), origine: 'ia', modele: r.modele, transport: r.transport, entrees: K().entrees(p, K().CHAMPS_PROGRAMME.concat(['complements'])), brut: r.brut, corrections: r.corrections || [], essais: r.essais, questions: r.questions || [], adaptationDe: doc ? doc.id : null };
       // Adaptation d'un programme existant : proposée, jamais imposée ; le programme actuel reste actif jusqu'à l'accord
       if (doc) await put('programmes', id, Object.assign(base, { actif: false, statut: 'propose' }));
       else await put('programmes', id, Object.assign(base, { actif: true, statut: 'accepte' }));
-    } catch (e) { w.close(); toast('Échec de l’enregistrement, réessaie'); return; }
-    if (window.CapSon) window.CapSon.jouer('programme');
-    await w.termine();
-    resultat(r, !!doc);
+      enregistre = true;
+    })();
+    const NIV = { debutant: 'Débutant', intermediaire: 'Intermédiaire', avance: 'Avancé' };
+    const badges = [];
+    if (d.phys && d.phys.ok) badges.push([Number(d.phys.kcal).toLocaleString('fr-FR'), 'kcal par jour']);
+    if (p.jours) badges.push([p.jours + ' séances', 'de ' + (p.minutes || 45) + ' min par semaine']);
+    if (NIV[p.niveau]) badges.push([NIV[p.niveau], p.lieu === 'salle' ? 'en salle' : 'à la maison']);
+    const w = window.CapCreation.ouvrir({ titre: 'Création du programme', etapes: ['Tes réponses', 'Tes séances', 'Vérification par Cap'], badges, attente: travail.catch(() => {}),
+      annulable: true, onAnnule: () => ac.abort(), fin: ['Ton programme est prêt.', 'Vérifié par Cap.'], bouton: doc ? 'Voir les changements' : 'Voir mon programme', onFin: () => resultat(r, !!doc) });
+    try { await travail; } catch (e) { w.fermer(); toast('Échec de l’enregistrement, réessaie'); return; }
+    if (ac.signal.aborted) return;
+    if (!r.ok) { w.fermer(); echec(r, 'Ton programme actuel reste affiché.'); return; }
+    // Information décisive manquante : l'IA pose ses questions AVANT de créer quoi que ce soit
+    if (r.attente) { w.fermer(); avantDeCreer(r, 'Avant de créer ton programme'); return; }
+    if (!enregistre) w.fermer();
   }
   function avantDeCreer(r, titre) {
     const { h, sheet } = U();
