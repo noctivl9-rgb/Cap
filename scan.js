@@ -90,7 +90,7 @@
     // 3. analyse (étapes réelles), puis résultat
     function analyser(im, url) {
       if (flux) { flux.getTracks().forEach(t => t.stop()); flux = null; }
-      const anim = window.CapAnalyse ? window.CapAnalyse.lancer({ image: url, titre: 'Scan du corps', etapes: ['Repérage du visage', 'Teinte de peau', 'Proportions (taille, poids)', 'Construction de ton avatar'] }) : null;
+      const anim = window.CapAnalyse ? window.CapAnalyse.lancer({ image: url, titre: 'Scan du corps', etapes: [['Repérage du visage', 'visage'], ['Teinte de peau', 'peau'], ['Proportions (taille, poids)', 'regle'], ['Construction de ton avatar', 'corps']] }) : null;
       setTimeout(() => {
         const peau = teinte(im), forme = formeDepuisProfil(p);
         const fin = () => resultat(url, peau, forme);
